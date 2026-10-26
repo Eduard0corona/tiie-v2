@@ -20,6 +20,8 @@ var comun = union(configuracion, configuracionQa, {
   // El intercambio espera a que /salud responda 200 en cada instancia de la ranura.
   WEBSITE_SWAP_WARMUP_PING_PATH: '/salud'
   WEBSITE_SWAP_WARMUP_PING_STATUSES: '200'
+  // El paquete llega ya publicado (dotnet publish); sin esto Oryx intenta compilarlo y falla sin .csproj.
+  SCM_DO_BUILD_DURING_DEPLOYMENT: 'false'
 })
 
 // Procesos:Habilitados es de ranura: staging no envía correos ni corre procesos con el código nuevo

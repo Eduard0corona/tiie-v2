@@ -57,6 +57,7 @@ Se define en la configuración de App Service; los secretos son referencias a Ke
 | `Documentos__LicenciaQuestPdf` | `Community`, `Professional` o `Enterprise`; sin valor el sitio no arranca ([01](01-vision-y-alcance.md#preguntas-abiertas)) |
 | `Procesos__Habilitados` | De ranura: `true` en producción y `false` en `staging`, para que el código nuevo no envíe correos ni corra procesos mientras se prueba |
 | `WEBSITE_SWAP_WARMUP_PING_PATH` | `/salud`; el intercambio espera a que responda 200 |
+| `SCM_DO_BUILD_DURING_DEPLOYMENT` | `false`: el paquete ya viene publicado; con `true` Oryx intenta compilarlo y el despliegue falla |
 | `APPLICATIONINSIGHTS_CONNECTION_STRING` | Cadena de Application Insights |
 | `ASPNETCORE_ENVIRONMENT` | `Production` (en QA, `QA`: siembra los catálogos de ejemplo y el administrador semilla) |
 
