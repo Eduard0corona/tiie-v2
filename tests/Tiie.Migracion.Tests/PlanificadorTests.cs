@@ -13,8 +13,9 @@ public sealed class PlanificadorTests
     private static readonly List<EntidadOrigen> Entidades = [new(25, "Sinaloa", true)];
     private static readonly List<MunicipioOrigen> Municipios = [new(6, 25, "Culiacán")];
 
-    private static ModuloOrigen Modulo(int id, int municipio = 6, string? cp = "80000", bool activo = true) =>
-        new(id, municipio, $"Módulo {id}", "Av. Obregón", null, null, "Centro", cp, "Culiacán", "6671234567", null, activo);
+    private static ModuloOrigen Modulo(int id, int? municipio = 6, string? cp = "80000", bool activo = true, bool conNombre = true) =>
+        new(id, municipio, conNombre ? $"Módulo {id}" : null, "Av. Obregón", null, null, "Centro", cp, "Culiacán", "6671234567", null,
+            "Lunes a viernes de 8:00 a 15:00", activo);
 
     private static TramiteOrigen Tramite(int id, int? modulo, string nombre = "Expedición de TIIE", string? notas = null, string? requisitos = "Acta") =>
         new(id, modulo, nombre, "Detalle", 150m, notas, requisitos, true);
@@ -89,6 +90,25 @@ public sealed class PlanificadorTests
         // La sede con requisitos distintos los conserva en sus notas y en el reporte.
         plan.Ofertas.Single(o => o.IdAnterior == 12).NotasSede.ShouldBe("Requisitos de la sede: Acta y CURP");
         Filas(plan, "diferencias-tramite.csv").ShouldHaveSingleItem()[0].ShouldBe("12");
+    }
+
+    [Fact]
+    public void Los_requisitos_y_las_notas_en_html_del_tipo_y_de_la_sede_pasan_como_texto_plano()
+    {
+        var plan = Planear(Datos(
+            modulos: [Modulo(1), Modulo(2)],
+            tramites:
+            [
+                Tramite(10, 1, notas: "<p>Llega 10 minutos antes.</p>", requisitos: "<ul><li>Acta</li><li>CURP</li></ul>"),
+                Tramite(11, 2, notas: "<p>Llega 10 minutos antes.</p>", requisitos: "<ul>\n  <li>Acta</li>\n  <li>CURP</li>\n</ul>"),
+                Tramite(12, 2, "Reposición", notas: "<p>Trae tu denuncia.</p>", requisitos: "<p>Denuncia</p>"),
+            ]));
+
+        var expedicion = plan.Tipos.Single(t => t.Nombre == "Expedición de TIIE");
+        (expedicion.Requisito, expedicion.Notas).ShouldBe(("- Acta\n- CURP", "Llega 10 minutos antes."));
+        // Los dos trámites tienen el mismo HTML con distinto formato: no hay diferencias que reportar.
+        Filas(plan, "diferencias-tramite.csv").ShouldBeEmpty();
+        plan.Tipos.Single(t => t.Nombre == "Reposición").Requisito.ShouldBe("Denuncia");
     }
 
     [Fact]
@@ -236,6 +256,25 @@ public sealed class PlanificadorTests
 
         plan.Modulos.ShouldHaveSingleItem().CodigoPostal.ShouldBe("00000");
         Filas(plan, "modulos.csv").Count.ShouldBe(2);
+    }
+
+    [Fact]
+    public void Un_modulo_sin_municipio_no_se_migra_y_uno_sin_nombre_se_migra_con_marcador_y_se_reporta()
+    {
+        var plan = Planear(Datos(modulos: [Modulo(1, conNombre: false), Modulo(2, municipio: null)], tramites: [Tramite(10, 1)]));
+
+        plan.Modulos.ShouldHaveSingleItem().Nombre.ShouldBe("Módulo 1");
+        var filas = Filas(plan, "modulos.csv");
+        filas.ShouldContain(f => f[0] == "1" && f[2] == "Completar en el panel: nombre");
+        filas.ShouldContain(f => f[0] == "2" && f[2] == "No tiene municipio: no se migra");
+    }
+
+    [Fact]
+    public void El_horario_de_atencion_del_modulo_se_migra()
+    {
+        var plan = Planear(Datos());
+
+        plan.Modulos.ShouldHaveSingleItem().HorarioAtencion.ShouldBe("Lunes a viernes de 8:00 a 15:00");
     }
 
     [Fact]

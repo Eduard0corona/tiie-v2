@@ -23,6 +23,7 @@ public sealed record ModuloPlan(
     string? Localidad,
     string? Telefono,
     string? Correo,
+    string? HorarioAtencion,
     bool Activo);
 
 /// <param name="Clave">Nombre normalizado que agrupa los trámites de 2016.</param>
@@ -114,8 +115,8 @@ public static class Planificador
             Normalizacion.MasComun(g.Select(t => Normalizacion.Limpiar(t.Nombre, 120)))!,
             Normalizacion.MasComun(g.Select(t => Normalizacion.Limpiar(t.Detalle, 500))),
             Normalizacion.MasComunValor(g.Select(t => t.Costo)),
-            Normalizacion.MasComun(g.Select(t => Normalizacion.Limpiar(t.Notas))),
-            Normalizacion.MasComun(g.Select(t => Normalizacion.Limpiar(t.Requisitos))))).ToList();
+            Normalizacion.MasComun(g.Select(t => Normalizacion.TextoDeHtml(t.Notas))),
+            Normalizacion.MasComun(g.Select(t => Normalizacion.TextoDeHtml(t.Requisitos))))).ToList();
         foreach (var (tipo, grupo) in tipos.Zip(grupos))
             r.Tipos.Agregar(tipo.Nombre, string.Join(' ', grupo.Select(t => t.TramiteId)), tipo.Requisito);
 
@@ -147,9 +148,14 @@ public static class Planificador
         var modulos = new List<ModuloPlan>();
         foreach (var m in datos.Modulos.OrderBy(m => m.ModuloId))
         {
-            if (!municipios.Contains(m.MunicipioId))
+            if (m.MunicipioId is not { } municipioId)
             {
-                r.Modulos.Agregar(Texto(m.ModuloId), m.Nombre, $"El municipio {m.MunicipioId} no existe: no se migra");
+                r.Modulos.Agregar(Texto(m.ModuloId), m.Nombre, "No tiene municipio: no se migra");
+                continue;
+            }
+            if (!municipios.Contains(municipioId))
+            {
+                r.Modulos.Agregar(Texto(m.ModuloId), m.Nombre, $"El municipio {municipioId} no existe: no se migra");
                 continue;
             }
             var faltantes = new List<string>();
@@ -167,10 +173,14 @@ public static class Planificador
             if (m.Telefono is not null && telefono is null)
                 faltantes.Add("teléfono de 10 dígitos");
 
+            var nombre = Normalizacion.Limpiar(m.Nombre, 120);
+            if (nombre is null)
+                faltantes.Add("nombre");
+
             modulos.Add(new ModuloPlan(
                 m.ModuloId,
-                (short)m.MunicipioId,
-                Normalizacion.Limpiar(m.Nombre, 120)!,
+                (short)municipioId,
+                nombre ?? $"Módulo {m.ModuloId}",
                 Requerido(m.Calle, "calle", 100),
                 Normalizacion.Limpiar(m.NumExt, 15) ?? Modulo.SinNumero,
                 Normalizacion.Limpiar(m.NumInt, 15),
@@ -179,6 +189,7 @@ public static class Planificador
                 Normalizacion.Limpiar(m.Poblacion, 80),
                 telefono,
                 Normalizacion.Limpiar(m.Email, 150),
+                Normalizacion.Limpiar(m.HorarioAtencion, 255),
                 m.Activo));
             if (faltantes.Count > 0)
                 r.Modulos.Agregar(Texto(m.ModuloId), m.Nombre, "Completar en el panel: " + string.Join(", ", faltantes));
@@ -225,12 +236,12 @@ public static class Planificador
             var tipo = tipoPorClave[o.Key.Tipo];
             var principal = o.Value[0];
             var notas = new List<string>();
-            if (Normalizacion.Limpiar(principal.Notas) is { } n && n != tipo.Notas)
+            if (Normalizacion.TextoDeHtml(principal.Notas) is { } n && n != tipo.Notas)
             {
                 notas.Add("Notas de la sede: " + n);
                 r.Diferencias.Agregar(Texto(principal.TramiteId), tipo.Nombre, "Notas", n, tipo.Notas);
             }
-            if (Normalizacion.Limpiar(principal.Requisitos) is { } q && q != tipo.Requisito)
+            if (Normalizacion.TextoDeHtml(principal.Requisitos) is { } q && q != tipo.Requisito)
             {
                 notas.Add("Requisitos de la sede: " + q);
                 r.Diferencias.Agregar(Texto(principal.TramiteId), tipo.Nombre, "Requisitos", q, tipo.Requisito);

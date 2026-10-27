@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -25,6 +26,50 @@ public static partial class Normalizacion
         var limpio = Espacios().Replace(texto, " ").Trim();
         return maximo is { } m && limpio.Length > m ? limpio[..m].TrimEnd() : limpio;
     }
+
+    /// <summary>
+    /// Texto plano para la versión 2, que muestra los saltos de línea tal cual, o vacío si no tiene contenido.
+    /// En 2016 los requisitos y las notas se guardaban en HTML: cada párrafo, título o salto de línea queda en su
+    /// propia línea, cada elemento de lista empieza con «- » y una línea en blanco separa una lista del texto que sigue.
+    /// Un texto sin etiquetas conserva sus líneas y solo se limpian los espacios.
+    /// </summary>
+    public static string? TextoDeHtml(string? texto)
+    {
+        if (string.IsNullOrWhiteSpace(texto))
+            return null;
+        var conLineas = texto;
+        if (Etiqueta().IsMatch(texto))
+        {
+            // En HTML los saltos y la sangría del código no se ven: solo las etiquetas de bloque cortan la línea.
+            conLineas = Espacios().Replace(texto, " ");
+            conLineas = InicioElementoLista().Replace(conLineas, "\n- ");
+            conLineas = FinDeLista().Replace(conLineas, $"\n{MarcaFinDeLista}\n");
+            conLineas = LimiteDeBloque().Replace(conLineas, "\n");
+            conLineas = WebUtility.HtmlDecode(Etiqueta().Replace(conLineas, ""));
+        }
+
+        var lineas = new List<string>();
+        var trasLista = false;
+        foreach (var linea in conLineas.Split('\n'))
+        {
+            if (linea == MarcaFinDeLista)
+            {
+                trasLista = lineas.Count > 0;
+                continue;
+            }
+            var limpia = Espacios().Replace(linea.Replace(' ', ' '), " ").Trim();
+            if (limpia.Length == 0 || limpia == "-")
+                continue;
+            if (trasLista && !limpia.StartsWith("- ", StringComparison.Ordinal))
+                lineas.Add("");
+            trasLista = false;
+            lineas.Add(limpia);
+        }
+        return lineas.Count == 0 ? null : string.Join('\n', lineas);
+    }
+
+    // Un carácter de control que no aparece en los textos de 2016 marca dónde cerró una lista.
+    private const string MarcaFinDeLista = "\u0001";
 
     /// <summary>Solo dígitos; vacío si no quedan exactamente <paramref name="digitos"/>.</summary>
     public static string? Digitos(string? texto, int digitos)
@@ -66,4 +111,16 @@ public static partial class Normalizacion
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex Espacios();
+
+    [GeneratedRegex(@"<[a-zA-Z/!][^>]*>")]
+    private static partial Regex Etiqueta();
+
+    [GeneratedRegex(@"<li\b[^>]*>", RegexOptions.IgnoreCase)]
+    private static partial Regex InicioElementoLista();
+
+    [GeneratedRegex(@"</(?:ul|ol)\s*>", RegexOptions.IgnoreCase)]
+    private static partial Regex FinDeLista();
+
+    [GeneratedRegex(@"<br\b[^>]*>|</?(?:p|div|ul|ol|li|h[1-6]|tr|table|blockquote)\b[^>]*>", RegexOptions.IgnoreCase)]
+    private static partial Regex LimiteDeBloque();
 }

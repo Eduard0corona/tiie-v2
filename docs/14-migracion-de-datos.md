@@ -12,7 +12,7 @@ Se migran catálogos, plantillas, usuarios y citas futuras al modelo nuevo con u
 
 `tools/Tiie.Migracion`, una aplicación de consola .NET 10 que lee la base anterior con `Microsoft.Data.SqlClient` y escribe en la nueva con `TiieDbContext`. Su [README](../tools/Tiie.Migracion/README.md) detalla opciones y reportes.
 
-> El esquema de 2016 que lee la herramienta es **supuesto** ([esquema-supuesto.sql](../tools/Tiie.Migracion/Origen/esquema-supuesto.sql)): se reconstruyó de este documento porque el script real no está en el repositorio. Antes del ensayo 1 se compara con el script de producción y se ajusta solo `Origen/LectorOrigen.cs`. `analizar` verifica primero que existan todas las tablas y columnas que lee.
+> La herramienta lee el esquema de [esquema-2016.sql](../tools/Tiie.Migracion/Origen/esquema-2016.sql): las tablas del script de la base de 2016 generado el 26/10/2026. Antes del ensayo 1 se confirma que la base de producción tiene ese mismo esquema; si difiere, se ajusta solo `Origen/LectorOrigen.cs`. `analizar` verifica primero que existan todas las tablas y columnas que lee.
 
 ```bash
 # Diagnóstico de la base anterior: no escribe nada
@@ -47,9 +47,10 @@ dotnet run --project tools/Tiie.Migracion -- avisar --destino "<cadena v2>"
 | --- | --- | --- |
 | `Entidad` | `Entidad` | Mismo ID; `Entidad` → `Nombre`; `Estatus` → `Activo` |
 | `Municipio` | `Municipio` | Mismo ID; `Municipio` → `Nombre` |
-| `Modulo` | `Modulo` | `Poblacion` → `Localidad`; `NumExt` vacío → «S/N»; `Email` → `Correo`; `Estatus` → `Activo`; `ModuloId` → `IdAnterior`. `EntidadId` se descarta: sale del municipio |
+| `Modulo` | `Modulo` | `Poblacion` → `Localidad`; `NumExt` vacío → «S/N»; `Email` → `Correo`; `HorarioAtencion` igual; `Estatus` → `Activo`; `ModuloId` → `IdAnterior`. `EntidadId` se descarta: sale del municipio. Sin municipio no se migra; sin nombre se migra como «Módulo {id}» y se reporta |
 | `Tramite` | `TipoTramite` | Se agrupan por nombre normalizado (sin acentos, mayúsculas, espacios simples). `Detalle` → `Descripcion`, `Costo` y `Notas`: el valor más común del grupo |
 | `Tramite.Requisitos` | `Requisito` | Un solo requisito por tipo, sin nivel escolar, con el texto más común. Se reporta para reestructurarlo por nivel en el panel |
+| `Tramite.Requisitos` y `Tramite.Notas` en HTML | Texto plano | En 2016 se guardaban en HTML. Cada párrafo, título o `<br>` queda en su propia línea; cada `<li>`, en una línea que empieza con «- », con una línea en blanco después de la lista. Las entidades (`&aacute;`, `&nbsp;`) se decodifican |
 | `Tramite` | `Oferta` | Una oferta por fila con módulo válido. `TramiteId` → `IdAnterior`; `DiasVentana = 49`; `Activo` = trámite y módulo activos. Si los requisitos o notas difieren del tipo, la diferencia va a `NotasSede` y al reporte |
 | `Horario` | `PlantillaHorario` | Por cada horario activo con turnos: lunes a viernes con la misma hora y turnos; sábado solo si la hora está entre 09:00 y 12:30 y el trámite no es 21, 22 ni 23; domingo nunca |
 | `Requisito`, `Reporte` (tablas sin uso) | — | Se revisa su contenido; `Reporte` sirve para cruzar los totales históricos |
@@ -58,7 +59,7 @@ Los horarios con hora menor a 07:00 o mayor a 19:00 van a `horas-sospechosas.csv
 
 ### Citas futuras
 
-Citas con `Estatus = 'VIGENTE'` y `FechaCita` igual o posterior a la fecha de corte, unidas con `HorarioCita` y `Horario`.
+Citas con `Estatus = 'VIGENTE'` y `HorarioCita.FechaCita` igual o posterior a la fecha de corte, unidas con `HorarioCita` y `Horario`. En 2016 la fecha de la cita está en `HorarioCita`, no en `Cita`: una cita sin fila en `HorarioCita` no tiene fecha y no se migra ni se cuenta. `HorarioCita.Estatus` no se usa: `CitaInsertar` siempre lo guarda en 0. Una cita sin `Folio` usa su `CitaId` como folio anterior.
 
 | Origen | Destino | Reglas |
 | --- | --- | --- |

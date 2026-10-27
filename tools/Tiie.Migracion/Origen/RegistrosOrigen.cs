@@ -1,7 +1,7 @@
 namespace Tiie.Migracion.Origen;
 
-// Filas de la base de 2016 tal como las lee LectorOrigen. Los nombres siguen el esquema supuesto
-// (esquema-supuesto.sql); los tipos ya vienen convertidos a los de la versión 2.
+// Filas de la base de 2016 tal como las lee LectorOrigen. Los nombres siguen esquema-2016.sql salvo los
+// apellidos, que van completos; los tipos ya vienen convertidos a los de la versión 2.
 
 public sealed record EntidadOrigen(int EntidadId, string Nombre, bool Activo);
 
@@ -9,8 +9,8 @@ public sealed record MunicipioOrigen(int MunicipioId, int EntidadId, string Nomb
 
 public sealed record ModuloOrigen(
     int ModuloId,
-    int MunicipioId,
-    string Nombre,
+    int? MunicipioId,
+    string? Nombre,
     string? Calle,
     string? NumExt,
     string? NumInt,
@@ -19,6 +19,7 @@ public sealed record ModuloOrigen(
     string? Poblacion,
     string? Telefono,
     string? Email,
+    string? HorarioAtencion,
     bool Activo);
 
 public sealed record TramiteOrigen(
@@ -45,7 +46,7 @@ public sealed record CitaOrigen(
     string? Email,
     DateOnly FechaCita,
     string Estatus,
-    DateTime? FechaRegistro,
+    DateTime? FechaCreacion,
     int? HorarioId,
     int? TramiteId,
     TimeOnly? Hora);

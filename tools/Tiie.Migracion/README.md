@@ -2,7 +2,7 @@
 
 Consola .NET 10 que migra la base de 2016 a la versión 2. El diseño, el mapeo y el plan de corte están en [docs/14](../../docs/14-migracion-de-datos.md).
 
-> **El esquema de origen es supuesto.** No había un script de la base de 2016 en el repositorio: [Origen/esquema-supuesto.sql](Origen/esquema-supuesto.sql) se reconstruyó a partir de docs/14. Antes del primer ensayo, compáralo con el script real y ajusta solo [Origen/LectorOrigen.cs](Origen/LectorOrigen.cs). `analizar` falla y lista las columnas que faltan si no coinciden.
+> **Esquema de origen.** [Origen/esquema-2016.sql](Origen/esquema-2016.sql) tiene las tablas del script de la base de 2016 generado el 26/10/2026. Si la base de producción difiere, ajusta solo [Origen/LectorOrigen.cs](Origen/LectorOrigen.cs). `analizar` falla y lista las columnas que faltan si no coinciden.
 
 ## Comandos
 
@@ -55,7 +55,7 @@ Sin esas variables, `migrar` se niega a correr salvo con `--llaves-locales`.
 
 | Archivo | Contenido |
 | --- | --- |
-| `modulos.csv` | Módulos con datos incompletos (se migran con «Sin dato» o CP `00000`) o con municipio inexistente |
+| `modulos.csv` | Módulos con datos incompletos (se migran con «Sin dato», «Módulo {id}» o CP `00000`) o sin municipio válido |
 | `tipos-tramite.csv` | Trámites agrupados en cada tipo y requisito por reestructurar por nivel |
 | `tramites-sin-modulo.csv` | Trámites sin módulo válido: no generan oferta |
 | `ofertas-fusionadas.csv` | Trámites del mismo tipo en un módulo que quedaron en una sola oferta |
@@ -75,4 +75,4 @@ Los reportes contienen datos personales: genéralos solo en un equipo autorizado
 ## Pruebas
 
 - Unitarias del plan: `tests/Tiie.Migracion.Tests`.
-- De punta a punta contra SQL Server en contenedor, con una base de origen creada con el esquema supuesto: `tests/Tiie.Integracion.Tests/MigracionDatos`.
+- De punta a punta contra SQL Server en contenedor, con una base de origen creada con `esquema-2016.sql`: `tests/Tiie.Integracion.Tests/MigracionDatos`.
