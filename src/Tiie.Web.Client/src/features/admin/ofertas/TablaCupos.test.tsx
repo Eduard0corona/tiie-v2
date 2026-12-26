@@ -37,6 +37,12 @@ function manejadores(rol: 'Supervisor' | 'Capturista', cupos: () => CupoAdmin[])
 const fila = (hora: string) => screen.getByRole('row', { name: new RegExp(`03/11/2026 ${hora}`) });
 
 describe('Cupos de la oferta', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.UTC(2026, 10, 3, 16, 0)); // 3 nov, 09:00 en Sinaloa
+  });
+  afterEach(() => vi.useRealTimers());
+
   it('dice por qué está cerrado cada cupo y cuáles tienen ajuste manual', async () => {
     servidor.use(...manejadores('Supervisor', () => [aMano, porBloqueo, fueraDePlantilla, abierto]));
     renderizarRuta('/admin/ofertas/12');
@@ -107,6 +113,51 @@ describe('Cupos de la oferta', () => {
 
     expect(await screen.findByText(/Alguien más modificó este registro/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Recargar' })).toBeInTheDocument();
+  });
+
+  it('un cupo de un día pasado muestra sus ajustes pero ya no se devuelve a la plantilla', async () => {
+    const ayer = { ...aMano, cupoId: 899, fecha: '2026-11-02' };
+    servidor.use(...manejadores('Supervisor', () => [ayer, aMano]));
+    renderizarRuta('/admin/ofertas/12');
+
+    await screen.findByRole('table', { name: 'Cupos de la oferta' });
+    const filaDeAyer = screen.getByRole('row', { name: /02\/11\/2026 09:00/ });
+    expect(within(filaDeAyer).getByText('Cerrado a mano')).toBeInTheDocument();
+    expect(
+      within(filaDeAyer).queryByRole('button', { name: /^Volver a la plantilla/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Volver a la plantilla el cupo del 03/11/2026 09:00' }),
+    ).toBeInTheDocument();
+  });
+
+  it('mientras se guarda un cupo, las demás acciones de la tabla esperan', async () => {
+    let liberar = () => {};
+    const espera = new Promise<void>((resolver) => {
+      liberar = resolver;
+    });
+    const otro = cupoAdmin({ cupoId: 905, hora: '13:00', capacidad: 4, version: 'v-905' });
+    servidor.use(
+      ...manejadores('Supervisor', () => [aMano, otro]),
+      admin.ajustarCupo(async () => {
+        await espera;
+        return { ...otro, capacidad: 5, capacidadManual: true, version: 'v-3' };
+      }),
+    );
+    const { usuario } = renderizarRuta('/admin/ofertas/12');
+    const capacidad = await screen.findByLabelText('Capacidad del 03/11/2026 13:00');
+    await usuario.clear(capacidad);
+    await usuario.type(capacidad, '5');
+
+    await usuario.click(screen.getByRole('button', { name: 'Guardar el cupo del 03/11/2026 13:00' }));
+
+    const volver = screen.getByRole('button', { name: 'Volver a la plantilla el cupo del 03/11/2026 09:00' });
+    expect(volver).toBeDisabled();
+    liberar();
+    expect(await screen.findByText('Cupo del 03/11/2026 13:00 guardado.')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Volver a la plantilla el cupo del 03/11/2026 09:00' }),
+    ).toBeEnabled();
   });
 
   it('una capturista ve los motivos sin poder devolver cupos a la plantilla', async () => {

@@ -375,6 +375,35 @@ public sealed class HorariosPanelTests(FabricaTiie fabrica) : PruebaIntegracion(
     }
 
     [Fact]
+    public async Task Volver_a_la_plantilla_no_cambia_un_cupo_de_un_dia_pasado_pero_si_uno_de_hoy()
+    {
+        FijarReloj(Hoy, new TimeOnly(18, 0));
+        var oferta = await OfertaAsync(diasVentana: 7);
+        await GenerarCuposAsync(oferta.OfertaId);
+        using var supervisor = await ClienteComoAsync(Roles.Supervisor, oferta.ModuloId);
+        var miercoles = await CupoDelPanelAsync(supervisor, oferta.OfertaId, Jueves.AddDays(-1), new TimeOnly(9, 0));
+        var jueves = await CupoDelPanelAsync(supervisor, oferta.OfertaId, Jueves, new TimeOnly(9, 0));
+        (await AjustarAsync(supervisor, miercoles, new { capacidad = (short)5, version = miercoles.Version })).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await AjustarAsync(supervisor, jueves, new { capacidad = (short)5, version = jueves.Version })).StatusCode.ShouldBe(HttpStatusCode.OK);
+        // El miércoles ya pasó: su capacidad cuenta en el reporte de ocupación y no debe cambiar.
+        FijarReloj(Jueves, new TimeOnly(8, 0));
+        using var supervisorDelJueves = await ClienteComoAsync(Roles.Supervisor, oferta.ModuloId);
+
+        var pasado = await RestablecerAsync(supervisorDelJueves, miercoles.CupoId, await LeerVersionAsync(miercoles.CupoId));
+        var deHoy = await RestablecerAsync(supervisorDelJueves, jueves.CupoId, await LeerVersionAsync(jueves.CupoId));
+
+        pasado.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        (await pasado.ProblemaAsync()).GetProperty("errors").GetProperty("fecha")[0].GetString()
+            .ShouldBe("Un cupo de un día pasado ya no se puede devolver a la plantilla.");
+        (await LeerCupoAsync(miercoles.CupoId)).Capacidad.ShouldBe((short)5);
+        deHoy.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await LeerCupoAsync(jueves.CupoId)).Capacidad.ShouldBe((short)2);
+    }
+
+    private Task<string> LeerVersionAsync(int cupoId) =>
+        ConDbAsync(db => db.Cupos.Where(c => c.CupoId == cupoId).Select(c => Convert.ToBase64String(c.RowVersion)).SingleAsync());
+
+    [Fact]
     public async Task Volver_a_la_plantilla_exige_la_version_vigente_y_solo_lo_hace_el_supervisor_del_modulo()
     {
         FijarReloj(Hoy, new TimeOnly(18, 0));

@@ -173,7 +173,8 @@ public sealed class CuposManejador(
     /// <summary>
     /// Quita los ajustes del personal y deja el cupo como lo dejaría la plantilla: la capacidad vuelve a los turnos de
     /// su hora (nunca por debajo de los ocupados, RN-02) y un cierre a mano se quita, salvo que un bloqueo cubra la
-    /// fecha (RN-07) o la hora ya no esté en la plantilla. Con la versión vigente, igual que el ajuste.
+    /// fecha (RN-07) o la hora ya no esté en la plantilla. Con la versión vigente, igual que el ajuste. Solo de hoy en
+    /// adelante: la capacidad de un día pasado cuenta en el reporte de ocupación y la plantilla tampoco la cambia.
     /// </summary>
     public async Task<CupoAdmin> RestablecerAsync(int cupoId, RestablecerCupo solicitud, CancellationToken ct)
     {
@@ -184,6 +185,8 @@ public sealed class CuposManejador(
             .SingleOrDefaultAsync(ct) ?? throw new NoEncontradoException();
         alcance.ExigirAcceso(cupo.ModuloId);
         var version = Versiones.DeTexto(solicitud.Version);
+        if (cupo.Fecha < reloj.HoyLocal())
+            throw Validaciones.Error("fecha", "Un cupo de un día pasado ya no se puede devolver a la plantilla.");
 
         var dia = cupo.Fecha.DayOfWeek;
         var turnos = await db.Plantillas.AsNoTracking()

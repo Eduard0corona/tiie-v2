@@ -203,7 +203,7 @@ Es idempotente: ejecutarlo dos veces seguidas no cambia nada. Los cupos de hoy y
 
 Lo que el personal cambia en un cupo desde el panel queda fijo: cerrarlo pone `CierreManual = 1` (reabrirlo lo quita) y cambiar su capacidad pone `CapacidadManual = 1`. Así, ni quitar un bloqueo ni aplicar la plantilla deshacen un ajuste del mostrador.
 
-El panel dice por qué está cerrado cada cupo (lo cerró el personal, lo cubre un bloqueo o su hora salió de la plantilla) y cuáles tienen la capacidad fija. «Volver a la plantilla» quita los dos ajustes de un cupo: la capacidad vuelve a los turnos de su hora, sin bajar de los ocupados (RN-02), y el cierre a mano se quita, salvo que un bloqueo cubra la fecha (RN-07) o la hora ya no esté en la plantilla. Si la hora ya no está, la capacidad se queda como está. Como el ajuste, exige la versión vigente del cupo.
+El panel dice por qué está cerrado cada cupo (lo cerró el personal, lo cubre un bloqueo o su hora salió de la plantilla) y cuáles tienen la capacidad fija. «Volver a la plantilla» quita los dos ajustes de un cupo: la capacidad vuelve a los turnos de su hora, sin bajar de los ocupados (RN-02), y el cierre a mano se quita, salvo que un bloqueo cubra la fecha (RN-07) o la hora ya no esté en la plantilla. Si la hora ya no está, la capacidad se queda como está. Como el ajuste, exige la versión vigente del cupo. Solo aplica de hoy en adelante: un cupo de un día pasado ya no cambia, porque su capacidad cuenta en el reporte de ocupación.
 
 En el proceso diario, una oferta que falla no detiene a las demás: el error queda en el log con el `OfertaId` y la ejecución termina con resultado de error para que se revise.
 

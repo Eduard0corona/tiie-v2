@@ -186,6 +186,17 @@ export const admin = {
       },
     ),
 
+  ajustarCupo: (
+    respuesta: (
+      cupoId: number,
+      cuerpo: Esquemas['AjusteCupo'],
+    ) => Respuesta<Esquemas['CupoAdmin']> | Promise<Respuesta<Esquemas['CupoAdmin']>>,
+  ) =>
+    http.patch<{ cupoId: string }, Esquemas['AjusteCupo'], Esquemas['CupoAdmin'] | ProblemaApi>(
+      '/api/admin/cupos/:cupoId',
+      async ({ params, request }) => json(await respuesta(Number(params.cupoId), await request.json())),
+    ),
+
   restablecerCupo: (
     respuesta: (cupoId: number, cuerpo: Esquemas['RestablecerCupo']) => Respuesta<Esquemas['CupoAdmin']>,
   ) =>
