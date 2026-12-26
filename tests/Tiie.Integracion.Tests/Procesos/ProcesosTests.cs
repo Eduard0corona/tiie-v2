@@ -271,6 +271,59 @@ public sealed partial class ProcesosTests(FabricaTiie fabrica) : PruebaIntegraci
         ejecucion.Detalle.ShouldBe("Falló con InvalidOperationException. Revisa los logs.");
     }
 
+    private Task<bool> EjecutarProcesoAsync(IProcesoDiario proceso, DateTimeOffset limite) =>
+        ConServiciosAsync(s => s.GetRequiredService<EjecutorProcesos>().EjecutarAsync(proceso, limite, CancellationToken.None));
+
+    [Fact]
+    public async Task Un_proceso_diario_que_fallo_se_reintenta_el_mismo_dia_tras_la_espera_y_no_otra_vez_al_lograrlo()
+    {
+        var limite = Local(Hoy, new TimeOnly(18, 0));
+        var proceso = new ProcesoQueFallaUnaVez();
+
+        FijarReloj(Hoy, new TimeOnly(18, 0));
+        (await EjecutarProcesoAsync(proceso, limite)).ShouldBeTrue();             // falla
+        FijarReloj(Hoy, new TimeOnly(18, 14));
+        (await EjecutarProcesoAsync(proceso, limite)).ShouldBeFalse();            // todavía en espera
+        FijarReloj(Hoy, new TimeOnly(18, 0).Add(EjecutorProcesos.EsperaReintento));
+        (await EjecutarProcesoAsync(proceso, limite)).ShouldBeTrue();             // reintento: sale bien
+        FijarReloj(Hoy, new TimeOnly(19, 0));
+        (await EjecutarProcesoAsync(proceso, limite)).ShouldBeFalse();            // ya corrió bien hoy
+
+        proceso.Ejecuciones.ShouldBe(2);
+        (await ConDbAsync(db => db.EjecucionesProceso.AsNoTracking().SingleAsync())).UltimoResultado.ShouldBe(EjecucionProceso.Correcto);
+    }
+
+    [Fact]
+    public async Task Un_proceso_diario_que_quedo_a_medias_porque_se_cayo_la_instancia_se_retoma_tras_la_espera()
+    {
+        var limite = Local(Hoy, new TimeOnly(18, 0));
+        var proceso = new ProcesoLento();
+        // La instancia anterior marcó el inicio y se cayó: sin fin ni resultado, y sin candado.
+        await ConDbAsync(async db =>
+        {
+            db.EjecucionesProceso.Add(new EjecucionProceso { Nombre = proceso.Nombre, UltimoInicio = Local(Hoy, new TimeOnly(18, 1)) });
+            await db.SaveChangesAsync();
+        });
+
+        FijarReloj(Hoy, new TimeOnly(18, 10));
+        (await EjecutarProcesoAsync(proceso, limite)).ShouldBeFalse();
+        FijarReloj(Hoy, new TimeOnly(18, 1).Add(EjecutorProcesos.EsperaReintento));
+        (await EjecutarProcesoAsync(proceso, limite)).ShouldBeTrue();
+
+        proceso.Ejecuciones.ShouldBe(1);
+    }
+
+    private sealed class ProcesoQueFallaUnaVez : IProcesoDiario
+    {
+        public int Ejecuciones { get; private set; }
+        public string Nombre => "PruebaFallaUnaVez";
+        public TimeOnly Hora => new(18, 0);
+        public DayOfWeek? Dia => null;
+
+        public Task<string> EjecutarAsync(CancellationToken ct) =>
+            ++Ejecuciones == 1 ? throw new InvalidOperationException("Falla pasajera") : Task.FromResult("Listo");
+    }
+
     private sealed class ProcesoLento : IProcesoDiario
     {
         private int _ejecuciones;

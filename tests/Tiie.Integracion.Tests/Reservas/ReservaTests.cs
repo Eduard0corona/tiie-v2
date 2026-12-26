@@ -118,6 +118,46 @@ public sealed partial class ReservaTests(FabricaTiie fabrica) : PruebaIntegracio
     }
 
     [Fact]
+    public async Task RN16_una_Idempotency_Key_ajena_no_da_acceso_a_la_cita_de_otra_persona()
+    {
+        var (_, cupoId) = await PrepararAsync(capacidad: 5);
+        var clave = Guid.NewGuid();
+        using var duena = Fabrica.CrearCliente();
+        (await ReservarAsync(duena, Solicitud(cupoId, GeneradorCurp.Valida(30)), clave)).StatusCode.ShouldBe(HttpStatusCode.Created);
+
+        // Quien obtiene la clave (un log, un equipo compartido) no la convierte en acceso a la cita ajena.
+        using var otra = Fabrica.CrearCliente();
+        var respuesta = await ReservarAsync(otra, Solicitud(cupoId, GeneradorCurp.Valida(31)), clave);
+
+        respuesta.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await respuesta.CodigoAsync()).ShouldBe(nameof(CodigoError.Conflicto));
+        (await respuesta.Content.ReadAsStringAsync()).ShouldNotContain("folio");
+        (await otra.GetAsync("/api/mi-cita")).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await ConDbAsync(db => db.Citas.CountAsync())).ShouldBe(1);
+        (await LeerCupoAsync(cupoId)).Ocupados.ShouldBe((short)1);
+    }
+
+    [Fact]
+    public async Task RN16_dos_reservas_simultaneas_con_la_misma_clave_y_otra_curp_no_comparten_la_cita()
+    {
+        var (_, cupoId) = await PrepararAsync(capacidad: 5);
+        var clave = Guid.NewGuid();
+        using var c1 = Fabrica.CrearCliente();
+        using var c2 = Fabrica.CrearCliente();
+
+        var respuestas = await Task.WhenAll(
+            ReservarAsync(c1, Solicitud(cupoId, GeneradorCurp.Valida(32)), clave),
+            ReservarAsync(c2, Solicitud(cupoId, GeneradorCurp.Valida(33)), clave));
+
+        respuestas.Count(r => r.StatusCode == HttpStatusCode.Created).ShouldBe(1);
+        (await respuestas.Single(r => r.StatusCode != HttpStatusCode.Created).CodigoAsync()).ShouldBe(nameof(CodigoError.Conflicto));
+        var sinCita = respuestas[0].StatusCode == HttpStatusCode.Created ? c2 : c1;
+        (await sinCita.GetAsync("/api/mi-cita")).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await ConDbAsync(db => db.Citas.CountAsync())).ShouldBe(1);
+        (await LeerCupoAsync(cupoId)).Ocupados.ShouldBe((short)1);
+    }
+
+    [Fact]
     public async Task RN01_una_curp_con_cita_agendada_recibe_YaTieneCita_y_no_ocupa_lugar()
     {
         var (oferta, cupoId) = await PrepararAsync(capacidad: 3);

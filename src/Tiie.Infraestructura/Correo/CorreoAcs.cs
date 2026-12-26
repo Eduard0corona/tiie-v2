@@ -30,8 +30,9 @@ public sealed class CorreoAcs(EmailClient cliente, IOptions<OpcionesCorreo> opci
         }
         catch (RequestFailedException ex)
         {
-            // El mensaje del proveedor puede incluir el destinatario: solo se conserva el código.
-            throw new CorreoNoEnviadoException($"Communication Services rechazó el correo ({ex.Status} {ex.ErrorCode}).", ex);
+            // El mensaje del proveedor puede incluir el destinatario: solo se conserva el código. Tampoco va como
+            // excepción interna, porque quien llama registra la excepción completa en los logs.
+            throw new CorreoNoEnviadoException($"Communication Services rechazó el correo ({ex.Status} {ex.ErrorCode}).");
         }
     }
 }

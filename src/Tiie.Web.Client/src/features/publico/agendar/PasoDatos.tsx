@@ -31,10 +31,13 @@ const TEXTO_SEXO: Record<Sexo, string> = { H: 'hombre', M: 'mujer', X: 'no binar
 
 const enlace = 'font-semibold text-guinda-700 underline underline-offset-4 hover:text-guinda-900';
 
+const AVISO_CLAVE_USADA =
+  'Esta solicitud ya registró una cita con otra CURP; revisa tu correo. Para agendar con estos datos, confirma que no eres un robot y vuelve a intentarlo.';
+
 /** Paso 4: datos del solicitante, aviso de privacidad y captcha; crea la cita (RF-03, RF-08). */
 export function PasoDatos({ seleccion, ir }: Asistente) {
   // Una clave por apertura del paso: un reintento por red lenta reutiliza la misma y no duplica la cita.
-  const [claveIdempotencia] = useState(() => crypto.randomUUID());
+  const [claveIdempotencia, setClaveIdempotencia] = useState(() => crypto.randomUUID());
   const [token, setToken] = useState<string | null>(null);
   const [aviso, setAviso] = useState<Aviso | null>(null);
   const [bloqueadoHasta, setBloqueadoHasta] = useState<number | null>(null);
@@ -113,6 +116,13 @@ export function PasoDatos({ seleccion, ir }: Asistente) {
         case 'CaptchaInvalido':
           captcha.current?.reiniciar();
           setAviso({ texto: mensajeDeCodigo('CaptchaInvalido') });
+          return;
+        case 'Conflicto':
+          // La clave ya creó una cita con otra CURP (por ejemplo, tras corregirla después de un error de red). La
+          // API no da acceso a esa cita; con una clave nueva se agenda con los datos de ahora.
+          setClaveIdempotencia(crypto.randomUUID());
+          captcha.current?.reiniciar();
+          setAviso({ texto: AVISO_CLAVE_USADA });
           return;
         case 'Validacion':
           if (!copiarErroresAlFormulario(error, setError, CAMPOS_DATOS)) setAviso({ texto: error.mensaje });

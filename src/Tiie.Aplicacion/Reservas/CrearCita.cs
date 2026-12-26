@@ -80,7 +80,7 @@ public sealed class CrearCitaManejador(
         await validador.ValidateAndThrowAsync(cmd, ct);                                    // 422 Validacion
 
         // Reintento con la misma clave: se devuelve la cita ya creada.
-        if (await PreviaAsync(cmd.ClaveIdempotencia, ct) is { } previa)
+        if (await PreviaAsync(cmd, ct) is { } previa)
             return previa;
 
         try
@@ -92,7 +92,7 @@ public sealed class CrearCitaManejador(
         catch (Exception ex) when (ex is ReglaNegocioException or DbUpdateException)
         {
             // Dos peticiones con la misma clave al mismo tiempo: ganó la otra y esta devuelve su cita.
-            if (await PreviaAsync(cmd.ClaveIdempotencia, ct) is { } ganadora)
+            if (await PreviaAsync(cmd, ct) is { } ganadora)
                 return ganadora;
 
             var codigo = ex switch
@@ -164,13 +164,22 @@ public sealed class CrearCitaManejador(
         return creada;
     }
 
-    private async Task<CitaCreada?> PreviaAsync(Guid clave, CancellationToken ct)
+    /// <summary>
+    /// Cita ya creada con la clave de la solicitud. Solo se devuelve a la misma persona: quien llama recibe la
+    /// cookie de esa cita, así que una clave ajena (de un log o de un equipo compartido) no da acceso (RN-16).
+    /// </summary>
+    /// <exception cref="ReglaNegocioException"><see cref="CodigoError.Conflicto"/> si la clave es de otra CURP.</exception>
+    private async Task<CitaCreada?> PreviaAsync(CrearCita cmd, CancellationToken ct)
     {
-        var citaId = await db.Citas.AsNoTracking()
-            .Where(c => c.ClaveIdempotencia == clave)
-            .Select(c => (int?)c.CitaId)
+        var previa = await db.Citas.AsNoTracking()
+            .Where(c => c.ClaveIdempotencia == cmd.ClaveIdempotencia)
+            .Select(c => new { c.CitaId, c.Solicitante.Curp })
             .SingleOrDefaultAsync(ct);
-        return citaId is null ? null : await ResumenAsync(citaId.Value, ct);
+        if (previa is null)
+            return null;
+        if (previa.Curp != Curp.Normalizar(cmd.Curp))
+            throw new ReglaNegocioException(CodigoError.Conflicto, "La Idempotency-Key ya registró una cita con otra CURP. Envía la solicitud con una clave nueva.");
+        return await ResumenAsync(previa.CitaId, ct);
     }
 
     private async Task<CitaCreada> ResumenAsync(int citaId, CancellationToken ct)

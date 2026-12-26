@@ -49,7 +49,7 @@
 - Si la CURP ya tiene una cita Agendada, la respuesta es `YaTieneCita` y la pantalla ofrece recuperar el enlace por correo.
 - La fecha de nacimiento y el sexo no se piden: se derivan de la CURP (RN-15).
 - No se puede enviar sin aceptar el aviso de privacidad ni sin un captcha válido.
-- Repetir la misma solicitud con la misma cabecera `Idempotency-Key` devuelve la misma cita, no un error.
+- Repetir la misma solicitud con la misma cabecera `Idempotency-Key` devuelve la misma cita, no un error. Si la clave ya registró la cita de otra CURP, la respuesta es `Conflicto` sin datos ni acceso a esa cita, y la pantalla pide otro captcha y envía con una clave nueva.
 
 ### RF-04 · Confirmación y comprobante
 

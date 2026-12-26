@@ -24,6 +24,7 @@ Cada fila es al menos una prueba con el ID en su nombre.
 | 100 reservas simultáneas por el último lugar crean exactamente una cita | Integración | RN-02, RNF-04 |
 | Dos reservas simultáneas de la misma CURP en cupos distintos crean una sola cita | Integración | RN-01 |
 | La misma `Idempotency-Key` repetida devuelve la misma cita y ocupa un solo lugar | Integración | RF-03 |
+| Una `Idempotency-Key` ajena, sola o en reservas simultáneas, responde `Conflicto` y no da acceso a la cita | Integración | RN-16 |
 | Reservar en domingo, día inhábil, fuera de la ventana u hoy (web) es rechazado | Dominio e integración | RN-03, RN-06, RN-07, RN-08 |
 | A las 18:00 de Sinaloa (01:00 UTC del día siguiente) la ventana empieza mañana local | Dominio | RN-03, RNF-09 |
 | Cupo de hoy con hora futura se acepta en ventanilla y se rechaza en la web | Dominio | RN-18 |
