@@ -115,7 +115,7 @@ describe('Cupos de la oferta', () => {
     expect(screen.getByRole('button', { name: 'Recargar' })).toBeInTheDocument();
   });
 
-  it('un cupo de un día pasado muestra sus ajustes pero ya no se devuelve a la plantilla', async () => {
+  it('un cupo de un día pasado se ve con sus ajustes pero ya no se cambia', async () => {
     const ayer = { ...aMano, cupoId: 899, fecha: '2026-11-02' };
     servidor.use(...manejadores('Supervisor', () => [ayer, aMano]));
     renderizarRuta('/admin/ofertas/12');
@@ -123,9 +123,13 @@ describe('Cupos de la oferta', () => {
     await screen.findByRole('table', { name: 'Cupos de la oferta' });
     const filaDeAyer = screen.getByRole('row', { name: /02\/11\/2026 09:00/ });
     expect(within(filaDeAyer).getByText('Cerrado a mano')).toBeInTheDocument();
-    expect(
-      within(filaDeAyer).queryByRole('button', { name: /^Volver a la plantilla/ }),
-    ).not.toBeInTheDocument();
+    expect(within(filaDeAyer).getByText('Capacidad manual')).toBeInTheDocument();
+    expect(within(filaDeAyer).getByText('Día pasado')).toBeInTheDocument();
+    // La API rechaza ajustar o restablecer un día pasado: la fila no ofrece controles.
+    expect(within(filaDeAyer).queryByRole('spinbutton')).not.toBeInTheDocument();
+    expect(within(filaDeAyer).queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(within(filaDeAyer).queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Capacidad del 03/11/2026 09:00')).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Volver a la plantilla el cupo del 03/11/2026 09:00' }),
     ).toBeInTheDocument();

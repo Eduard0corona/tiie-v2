@@ -80,6 +80,32 @@ public sealed class HorariosPanelTests(FabricaTiie fabrica) : PruebaIntegracion(
     }
 
     [Fact]
+    public async Task Guardar_un_ajuste_no_cambia_un_cupo_de_un_dia_pasado_pero_si_uno_de_hoy()
+    {
+        FijarReloj(Jueves, new TimeOnly(8, 0));
+        var oferta = await OfertaAsync();
+        var ayer = await CupoAsync(oferta.OfertaId, Jueves.AddDays(-1), new TimeOnly(10, 0), capacidad: 3);
+        var hoy = await CupoAsync(oferta.OfertaId, Jueves, new TimeOnly(10, 0), capacidad: 3);
+        using var supervisor = await ClienteComoAsync(Roles.Supervisor, oferta.ModuloId);
+        var cupos = (await supervisor.Http.GetFromJsonAsync<List<CupoAdmin>>(
+            $"/api/admin/ofertas/{oferta.OfertaId}/cupos?desde=2026-11-04&hasta=2026-11-05", ClienteTiie.Json))!;
+        var cupoDeAyer = cupos.Single(c => c.CupoId == ayer);
+        var cupoDeHoy = cupos.Single(c => c.CupoId == hoy);
+
+        // La capacidad de un día pasado cuenta en el reporte de ocupación: ya no se ajusta.
+        var pasado = await AjustarAsync(supervisor, cupoDeAyer, new { capacidad = (short)5, cerrado = true, version = cupoDeAyer.Version });
+        var deHoy = await AjustarAsync(supervisor, cupoDeHoy, new { capacidad = (short)5, cerrado = true, version = cupoDeHoy.Version });
+
+        pasado.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        (await pasado.ProblemaAsync()).GetProperty("errors").GetProperty("fecha")[0].GetString()
+            .ShouldBe("Un cupo de un día pasado ya no se puede ajustar.");
+        var sinCambio = await LeerCupoAsync(ayer);
+        (sinCambio.Capacidad, sinCambio.Cerrado, sinCambio.CierreManual, sinCambio.CapacidadManual).ShouldBe(((short)3, false, false, false));
+        deHoy.StatusCode.ShouldBe(HttpStatusCode.OK);
+        ((await LeerCupoAsync(hoy)).Capacidad, (await LeerCupoAsync(hoy)).Cerrado).ShouldBe(((short)5, true));
+    }
+
+    [Fact]
     public async Task RN08_un_dia_inhabil_general_solo_lo_crea_el_administrador()
     {
         var oferta = await OfertaAsync();

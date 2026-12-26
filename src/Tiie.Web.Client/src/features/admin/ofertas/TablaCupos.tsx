@@ -22,12 +22,8 @@ const MOTIVOS: Record<MotivoCierre, { texto: string; tono: TonoInsignia }> = {
   FueraDePlantilla: { texto: 'Fuera de la plantilla', tono: 'neutro' },
 };
 
-/**
- * Solo lo que decidió el personal se devuelve a la plantilla; un bloqueo o la plantilla se cambian en su página. Un día
- * pasado ya no cambia (la API lo rechaza): su capacidad cuenta en el reporte de ocupación.
- */
-const sePuedeRestablecer = (cupo: CupoAdmin, hoy: string) =>
-  (cupo.motivoCierre === 'Personal' || cupo.capacidadManual) && cupo.fecha >= hoy;
+/** Solo lo que decidió el personal se devuelve a la plantilla; un bloqueo o la plantilla se cambian en su página. */
+const tieneAjusteManual = (cupo: CupoAdmin) => cupo.motivoCierre === 'Personal' || cupo.capacidadManual;
 
 /**
  * Cupos generados de una oferta en un rango; el supervisor ajusta capacidad o los cierra (RF-14) y puede devolver a la
@@ -149,7 +145,8 @@ export function TablaCupos({ ofertaId, editable }: { ofertaId: number; editable:
                 key={`${cupo.cupoId}-${cupo.version}`}
                 cupo={cupo}
                 editable={editable}
-                restablecible={sePuedeRestablecer(cupo, hoy)}
+                // Un día pasado ya no cambia (la API lo rechaza): su capacidad cuenta en el reporte de ocupación.
+                modificable={cupo.fecha >= hoy}
                 // Una acción a la vez: si no, la que sigue en curso dejaría de mostrar su avance y su error.
                 enEspera={ajustar.isPending || restablecer.isPending}
                 ocupado={ajustar.isPending && ajustar.variables.cupo.cupoId === cupo.cupoId}
@@ -175,7 +172,7 @@ export function TablaCupos({ ofertaId, editable }: { ofertaId: number; editable:
 interface FilaCupoProps {
   cupo: CupoAdmin;
   editable: boolean;
-  restablecible: boolean;
+  modificable: boolean;
   enEspera: boolean;
   ocupado: boolean;
   restableciendo: boolean;
@@ -187,7 +184,7 @@ interface FilaCupoProps {
 function FilaCupo({
   cupo,
   editable,
-  restablecible,
+  modificable,
   enEspera,
   ocupado,
   restableciendo,
@@ -195,6 +192,7 @@ function FilaCupo({
   alGuardar,
   alRestablecer,
 }: FilaCupoProps) {
+  const conControles = editable && modificable;
   const [capacidad, setCapacidad] = useState(String(cupo.capacidad));
   const [cerrado, setCerrado] = useState(cupo.cerrado);
   const capacidadNueva = Number(capacidad);
@@ -208,7 +206,7 @@ function FilaCupo({
       <td className={`${celda} font-medium whitespace-nowrap`}>{descripcion}</td>
       <td className={celda}>{cupo.ocupados}</td>
       <td className={celda}>
-        {editable ? (
+        {conControles ? (
           <>
             <span className="flex flex-col items-start gap-1">
               <input
@@ -233,7 +231,7 @@ function FilaCupo({
       </td>
       <td className={celda}>
         <span className="flex flex-col items-start gap-2">
-          {editable ? (
+          {conControles ? (
             <input
               type="checkbox"
               aria-label={`Cerrar el ${descripcion}`}
@@ -251,7 +249,12 @@ function FilaCupo({
           )}
         </span>
       </td>
-      {editable && (
+      {editable && !modificable && (
+        <td className={celda}>
+          <span className="text-sm text-slate-600">Día pasado</span>
+        </td>
+      )}
+      {conControles && (
         <td className={celda}>
           <div className="flex flex-col items-start gap-1">
             <Boton
@@ -270,7 +273,7 @@ function FilaCupo({
             >
               Guardar
             </Boton>
-            {restablecible && (
+            {tieneAjusteManual(cupo) && (
               <Boton
                 variante="enlace"
                 disabled={enEspera}
