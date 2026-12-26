@@ -64,8 +64,9 @@ Todas las reglas se validan en el servidor, en `Tiie.Dominio` y `Tiie.Aplicacion
 ### RN-07 y RN-08 · Bloqueos
 
 - Un bloqueo tiene `Desde` y `Hasta` (inclusivos) y un alcance: general (sin módulo ni oferta), un módulo o una oferta.
-- Al crear un bloqueo, todos los cupos de su rango y alcance quedan con `Cerrado = 1`. Al eliminarlo, se reabren los que no estén cubiertos por otro bloqueo.
+- Al crear un bloqueo, todos los cupos de su rango y alcance quedan con `Cerrado = 1`. Al eliminarlo, se reabren los que no estén cubiertos por otro bloqueo, salvo los que cerró el personal (`CierreManual = 1`) y los que cerró el generador porque su hora salió de la plantilla (`FueraDePlantilla = 1`).
 - Crear un bloqueo **no** cancela citas. El panel lista las citas afectadas y el personal decide si las cancela en bloque con aviso (`CierrePorBloqueo`).
+- Las citas afectadas son las Agendada del rango que el personal todavía puede cancelar: las de hoy, solo si su hora no ha llegado. Las que ya pasaron se quedan para registrar la asistencia. Al cancelar en bloque se vuelve a revisar la hora de cada cita.
 - El generador de cupos crea los cupos nuevos ya cerrados si caen dentro de un bloqueo.
 
 ### RN-09 · El cupo manda
@@ -194,10 +195,15 @@ Corre a las 00:15 locales y también bajo demanda cuando cambia una plantilla, u
 
 1. Toma las filas de la plantilla del día de la semana de esa fecha.
 2. Por cada hora de la plantilla sin cupo: crea el cupo con `Capacidad = Turnos`, cerrado si un bloqueo cubre la fecha.
-3. Por cada cupo existente cuya hora sigue en la plantilla: si `Ocupados = 0`, ajusta `Capacidad = Turnos`; si tiene citas, `Capacidad = max(Turnos, Ocupados)`.
-4. Por cada cupo cuya hora ya no está en la plantilla: si `Ocupados = 0`, se elimina; si tiene citas, se marca `Cerrado = 1` y se reporta en el resumen.
+3. Por cada cupo existente cuya hora sigue en la plantilla: si `Ocupados = 0`, ajusta `Capacidad = Turnos`; si tiene citas, `Capacidad = max(Turnos, Ocupados)`. No cambia la capacidad que ajustó el personal (`CapacidadManual = 1`).
+4. Si la hora de un cupo había salido de la plantilla y volvió (`FueraDePlantilla = 1`), el cupo queda como uno nuevo: abierto, salvo que lo cubra un bloqueo o que lo haya cerrado el personal.
+5. Por cada cupo cuya hora ya no está en la plantilla: se elimina si nunca tuvo citas (ni canceladas ni reprogramadas, que siguen apuntando a él) ni ajustes del personal. Si no, se marca `Cerrado = 1` y `FueraDePlantilla = 1`; los que tienen citas vigentes se reportan en el resumen.
 
 Es idempotente: ejecutarlo dos veces seguidas no cambia nada. Los cupos de hoy y de fechas pasadas nunca se modifican.
+
+Lo que el personal cambia en un cupo desde el panel queda fijo: cerrarlo pone `CierreManual = 1` (reabrirlo lo quita) y cambiar su capacidad pone `CapacidadManual = 1`. Así, ni quitar un bloqueo ni aplicar la plantilla deshacen un ajuste del mostrador.
+
+En el proceso diario, una oferta que falla no detiene a las demás: el error queda en el log con el `OfertaId` y la ejecución termina con resultado de error para que se revise.
 
 ## Parámetros
 

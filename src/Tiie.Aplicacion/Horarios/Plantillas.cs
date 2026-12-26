@@ -39,25 +39,22 @@ public sealed class PlantillasManejador(
         alcance.ExigirAcceso(await OfertasManejador.ModuloDeAsync(db, ofertaId, ct));
         Validar(plantilla);
 
-        var filas = plantilla.Dias.SelectMany(d => d.Horas.Select(h => new PlantillaHorario
-        {
-            OfertaId = ofertaId,
-            DiaSemana = (DayOfWeek)d.DiaSemana,
-            Hora = new TimeOnly(h.Hora.Hour, h.Hora.Minute),
-            Turnos = h.Turnos,
-        })).ToList();
+        var horas = plantilla.Dias
+            .SelectMany(d => d.Horas.Select(h => (Dia: (DayOfWeek)d.DiaSemana, Hora: new TimeOnly(h.Hora.Hour, h.Hora.Minute), h.Turnos)))
+            .ToList();
 
+        // Las filas nacen dentro de la operación: en un reintento, unas creadas afuera llegarían con las llaves del intento fallido.
         await db.EnTransaccionAsync(async ct2 =>
         {
             await db.Plantillas.Where(p => p.OfertaId == ofertaId).ExecuteDeleteAsync(ct2);
-            db.Plantillas.AddRange(filas);
+            db.Plantillas.AddRange(horas.Select(h => new PlantillaHorario { OfertaId = ofertaId, DiaSemana = h.Dia, Hora = h.Hora, Turnos = h.Turnos }));
             await db.SaveChangesAsync(ct2);
             return true;
         }, ct);
 
         var resumen = await generador.GenerarAsync(ofertaId, ct);
         await auditoria.RegistrarAsync("Plantilla.Guardar", "Oferta", ofertaId.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            new { horas = filas.Count, turnos = filas.Sum(f => f.Turnos), resumen }, null, ct);
+            new { horas = horas.Count, turnos = horas.Sum(h => h.Turnos), resumen }, null, ct);
         return resumen;
     }
 
@@ -105,14 +102,15 @@ public sealed class CuposManejador(
 
     /// <summary>
     /// Cambia capacidad o cierre con un UPDATE condicional: la capacidad nunca queda por debajo de los lugares
-    /// ocupados, aunque entre una reserva en ese instante (RN-02).
+    /// ocupados, aunque entre una reserva en ese instante (RN-02). Lo que el personal cambia aquí queda fijo: quitar
+    /// un bloqueo no reabre su cierre y el generador no revierte su capacidad (docs/03#generación-de-cupos).
     /// </summary>
     public async Task<CupoAdmin> AjustarAsync(int cupoId, AjusteCupo ajuste, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(ajuste);
         var cupo = await db.Cupos.AsNoTracking()
             .Where(c => c.CupoId == cupoId)
-            .Select(c => new { c.Oferta.ModuloId, c.Capacidad, c.Cerrado })
+            .Select(c => new { c.Oferta.ModuloId, c.Capacidad, c.Cerrado, c.CierreManual, c.CapacidadManual })
             .SingleOrDefaultAsync(ct) ?? throw new NoEncontradoException();
         alcance.ExigirAcceso(cupo.ModuloId);
         var version = Versiones.DeTexto(ajuste.Version);
@@ -121,9 +119,16 @@ public sealed class CuposManejador(
 
         var capacidad = ajuste.Capacidad ?? cupo.Capacidad;
         var cerrado = ajuste.Cerrado ?? cupo.Cerrado;
+        // Solo un cambio real cuenta como decisión del personal; la versión garantiza que «cupo» sigue vigente.
+        var cierreManual = cerrado == cupo.Cerrado ? cupo.CierreManual : cerrado;
+        var capacidadManual = cupo.CapacidadManual || capacidad != cupo.Capacidad;
         var filas = await db.Cupos
             .Where(c => c.CupoId == cupoId && c.RowVersion == version && c.Ocupados <= capacidad)
-            .ExecuteUpdateAsync(s => s.SetProperty(c => c.Capacidad, capacidad).SetProperty(c => c.Cerrado, cerrado), ct);
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(c => c.Capacidad, capacidad)
+                .SetProperty(c => c.Cerrado, cerrado)
+                .SetProperty(c => c.CierreManual, cierreManual)
+                .SetProperty(c => c.CapacidadManual, capacidadManual), ct);
         if (filas == 0)
         {
             var actual = await db.Cupos.AsNoTracking().Where(c => c.CupoId == cupoId).Select(c => new { c.RowVersion, c.Ocupados }).SingleAsync(ct);
