@@ -137,6 +137,139 @@ public sealed class HorariosPanelTests(FabricaTiie fabrica) : PruebaIntegracion(
     }
 
     [Fact]
+    public async Task RN07_un_bloqueo_de_hoy_no_lista_ni_cancela_las_citas_cuya_hora_ya_paso()
+    {
+        FijarReloj(Hoy, new TimeOnly(18, 0));
+        var oferta = await OfertaAsync(diasVentana: 7);
+        await GenerarCuposAsync(oferta.OfertaId);
+        var cupos = await ConDbAsync(db => db.Cupos.Where(c => c.Fecha == Manana).OrderBy(c => c.Hora).Select(c => c.CupoId).ToListAsync());
+        for (var i = 0; i < cupos.Count; i++)
+        {
+            using var publico = Fabrica.CrearCliente();
+            (await ReservarAsync(publico, Solicitud(cupos[i], GeneradorCurp.Valida(i + 1)))).StatusCode.ShouldBe(HttpStatusCode.Created);
+        }
+        FijarReloj(Manana, new TimeOnly(9, 30));                            // la cita de las 9:00 ya pasó; la de las 10:00 no
+        using var supervisor = await ClienteComoAsync(Roles.Supervisor, oferta.ModuloId);
+
+        var creado = await (await supervisor.PostAsync("/api/admin/bloqueos",
+            new { desde = Manana, hasta = Manana, moduloId = oferta.ModuloId, motivo = "Falla eléctrica" })).LeerAsync<BloqueoCreado>();
+        var canceladas = await (await supervisor.PostAsync($"/api/admin/bloqueos/{creado.BloqueoId}/cancelacion-citas", new { motivo = "Falla eléctrica" }))
+            .LeerAsync<CitasCanceladasPorBloqueo>();
+
+        creado.CitasAfectadas.Select(c => c.Hora).ShouldBe([new TimeOnly(10, 0)]);
+        canceladas.CitasCanceladas.ShouldBe(1);
+        var estados = await ConDbAsync(db => db.Citas.OrderBy(c => c.Cupo.Hora).Select(c => c.Estado).ToListAsync());
+        estados.ShouldBe([EstadoCita.Agendada, EstadoCita.Cancelada]);     // la de las 9:00 queda para registrar asistencia
+        (await ConDbAsync(db => db.Notificaciones.CountAsync(n => n.Tipo == TipoNotificacion.CierrePorBloqueo))).ShouldBe(1);
+    }
+
+    /// <summary>Plantilla de lunes a viernes con las horas indicadas, como la manda el panel.</summary>
+    private static object PlantillaLaborable(byte turnos, params string[] horas) => new
+    {
+        dias = Enumerable.Range(1, 5).Select(d => new { diaSemana = d, horas = horas.Select(h => new { hora = h, turnos }) }),
+    };
+
+    private static async Task<CupoAdmin> CupoDelPanelAsync(ClienteTiie cliente, int ofertaId, DateOnly fecha, TimeOnly hora) =>
+        (await cliente.Http.GetFromJsonAsync<List<CupoAdmin>>($"/api/admin/ofertas/{ofertaId}/cupos", ClienteTiie.Json))!
+            .Single(c => c.Fecha == fecha && c.Hora == hora);
+
+    [Fact]
+    public async Task RN07_eliminar_un_bloqueo_no_reabre_un_cupo_que_el_personal_cerro_a_mano()
+    {
+        FijarReloj(Hoy, new TimeOnly(18, 0));
+        var oferta = await OfertaAsync(diasVentana: 7);
+        await GenerarCuposAsync(oferta.OfertaId);
+        using var supervisor = await ClienteComoAsync(Roles.Supervisor, oferta.ModuloId);
+        var manual = await CupoDelPanelAsync(supervisor, oferta.OfertaId, Jueves, new TimeOnly(9, 0));
+        (await supervisor.Http.PatchAsJsonAsync($"/api/admin/cupos/{manual.CupoId}", new { cerrado = true, version = manual.Version }, ClienteTiie.Json))
+            .StatusCode.ShouldBe(HttpStatusCode.OK);
+        var bloqueo = await (await supervisor.PostAsync("/api/admin/bloqueos",
+            new { desde = "2026-11-05", hasta = "2026-11-05", moduloId = oferta.ModuloId, motivo = "Obra" })).LeerAsync<BloqueoCreado>();
+
+        (await supervisor.Http.DeleteAsync(new Uri($"/api/admin/bloqueos/{bloqueo.BloqueoId}", UriKind.Relative))).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        var jueves = await ConDbAsync(db => db.Cupos.AsNoTracking().Where(c => c.Fecha == Jueves).ToListAsync());
+        jueves.Single(c => c.CupoId == manual.CupoId).Cerrado.ShouldBeTrue();
+        jueves.Where(c => c.CupoId != manual.CupoId).ShouldAllBe(c => !c.Cerrado);
+    }
+
+    [Fact]
+    public async Task RN07_eliminar_un_bloqueo_no_reabre_un_cupo_cuya_hora_salio_de_la_plantilla()
+    {
+        FijarReloj(Hoy, new TimeOnly(18, 0));
+        var oferta = await OfertaAsync(diasVentana: 7);
+        await GenerarCuposAsync(oferta.OfertaId);
+        var conCita = await ConDbAsync(db => db.Cupos.Where(c => c.Fecha == Jueves && c.Hora == new TimeOnly(10, 0)).Select(c => c.CupoId).SingleAsync());
+        await ConDbAsync(db => db.Cupos.Where(c => c.CupoId == conCita).ExecuteUpdateAsync(s => s.SetProperty(c => c.Ocupados, (short)1)));
+        using var supervisor = await ClienteComoAsync(Roles.Supervisor, oferta.ModuloId);
+        (await supervisor.Http.PutAsJsonAsync($"/api/admin/ofertas/{oferta.OfertaId}/plantilla", PlantillaLaborable(2, "09:00"), ClienteTiie.Json))
+            .StatusCode.ShouldBe(HttpStatusCode.OK);
+        var bloqueo = await (await supervisor.PostAsync("/api/admin/bloqueos",
+            new { desde = "2026-11-05", hasta = "2026-11-05", moduloId = oferta.ModuloId, motivo = "Obra" })).LeerAsync<BloqueoCreado>();
+
+        (await supervisor.Http.DeleteAsync(new Uri($"/api/admin/bloqueos/{bloqueo.BloqueoId}", UriKind.Relative))).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        var jueves = await ConDbAsync(db => db.Cupos.AsNoTracking().Where(c => c.Fecha == Jueves).ToListAsync());
+        jueves.Single(c => c.CupoId == conCita).Cerrado.ShouldBeTrue();
+        jueves.Single(c => c.Hora == new TimeOnly(9, 0)).Cerrado.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task RN04_cambiar_la_plantilla_no_revierte_la_capacidad_que_el_personal_ajusto_a_mano()
+    {
+        FijarReloj(Hoy, new TimeOnly(18, 0));
+        var oferta = await OfertaAsync(diasVentana: 7);
+        await GenerarCuposAsync(oferta.OfertaId);
+        using var supervisor = await ClienteComoAsync(Roles.Supervisor, oferta.ModuloId);
+        var ajustado = await CupoDelPanelAsync(supervisor, oferta.OfertaId, Jueves, new TimeOnly(9, 0));
+        (await supervisor.Http.PatchAsJsonAsync($"/api/admin/cupos/{ajustado.CupoId}", new { capacidad = (short)5, version = ajustado.Version }, ClienteTiie.Json))
+            .StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        (await supervisor.Http.PutAsJsonAsync($"/api/admin/ofertas/{oferta.OfertaId}/plantilla", PlantillaLaborable(3, "09:00", "10:00"), ClienteTiie.Json))
+            .StatusCode.ShouldBe(HttpStatusCode.OK);
+        await GenerarCuposAsync(oferta.OfertaId);                            // la generación nocturna tampoco la revierte
+
+        var cupos = await ConDbAsync(db => db.Cupos.AsNoTracking().Where(c => c.OfertaId == oferta.OfertaId).ToListAsync());
+        cupos.Single(c => c.CupoId == ajustado.CupoId).Capacidad.ShouldBe((short)5);
+        cupos.Where(c => c.CupoId != ajustado.CupoId).ShouldAllBe(c => c.Capacidad == 3);
+    }
+
+    [Fact]
+    public async Task RN07_crear_un_bloqueo_sobrevive_al_reintento_por_una_falla_transitoria()
+    {
+        FijarReloj(Hoy, new TimeOnly(18, 0));
+        var oferta = await OfertaAsync(diasVentana: 7);
+        await GenerarCuposAsync(oferta.OfertaId);
+        using var supervisor = await ClienteComoAsync(Roles.Supervisor, oferta.ModuloId);
+        Fabrica.Fallas.FallarUnaVezAlConfirmar<Bloqueo>();
+
+        var respuesta = await supervisor.PostAsync("/api/admin/bloqueos",
+            new { desde = "2026-11-05", hasta = "2026-11-05", moduloId = oferta.ModuloId, motivo = "Obra" });
+
+        Fabrica.Fallas.Provocadas.ShouldBe(1);
+        respuesta.StatusCode.ShouldBe(HttpStatusCode.Created);
+        (await respuesta.LeerAsync<BloqueoCreado>()).CuposCerrados.ShouldBe(2);
+        (await ConDbAsync(db => db.Bloqueos.CountAsync())).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task RF14_guardar_la_plantilla_sobrevive_al_reintento_por_una_falla_transitoria()
+    {
+        FijarReloj(Hoy, new TimeOnly(18, 0));
+        var oferta = await OfertaAsync(diasVentana: 7);
+        using var supervisor = await ClienteComoAsync(Roles.Supervisor, oferta.ModuloId);
+        Fabrica.Fallas.FallarUnaVezAlConfirmar<PlantillaHorario>();
+
+        var respuesta = await supervisor.Http.PutAsJsonAsync($"/api/admin/ofertas/{oferta.OfertaId}/plantilla", PlantillaLaborable(3, "08:00"), ClienteTiie.Json);
+
+        Fabrica.Fallas.Provocadas.ShouldBe(1);
+        respuesta.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var filas = await ConDbAsync(db => db.Plantillas.AsNoTracking().Where(p => p.OfertaId == oferta.OfertaId).ToListAsync());
+        filas.Count.ShouldBe(5);
+        filas.ShouldAllBe(p => p.Hora == new TimeOnly(8, 0) && p.Turnos == 3);
+    }
+
+    [Fact]
     public async Task El_personal_solo_ve_bloqueos_generales_y_de_sus_modulos()
     {
         var propio = await OfertaAsync();

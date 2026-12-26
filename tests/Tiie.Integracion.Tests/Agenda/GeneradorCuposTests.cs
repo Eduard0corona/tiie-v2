@@ -1,4 +1,8 @@
+using System.Globalization;
+using System.Net;
+using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Tiie.Aplicacion.Horarios;
 using Tiie.Aplicacion.Seguridad;
 using Tiie.Dominio.Agenda;
@@ -101,6 +105,92 @@ public sealed class GeneradorCuposTests(FabricaTiie fabrica) : PruebaIntegracion
         cupos.Single(c => c.CupoId == conCita.CupoId).Cerrado.ShouldBeTrue();
         resumen.CuposEliminados.ShouldBe(4);                                 // 5 días hábiles − 1 con cita
         resumen.CuposConCitasSinCambio.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task RN04_una_hora_que_sale_de_la_plantilla_con_solo_citas_canceladas_se_cierra_en_lugar_de_borrarse()
+    {
+        // Cancelar baja Ocupados a 0, pero la cita sigue apuntando al cupo: borrarlo violaría la llave foránea.
+        FijarReloj(Hoy, new TimeOnly(18, 0));
+        var oferta = await OfertaAsync(diasVentana: 7);
+        await GenerarCuposAsync(oferta.OfertaId);
+        var cupo = (await CuposAsync(oferta.OfertaId)).First(c => c.Hora == Diez);
+        using var cliente = Fabrica.CrearCliente();
+        (await ReservarAsync(cliente, Solicitud(cupo.CupoId, GeneradorCurp.Valida(1)))).StatusCode.ShouldBe(HttpStatusCode.Created);
+        (await cliente.PostAsync("/api/mi-cita/cancelacion", new { motivo = "Ya no puedo ir" })).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        await CambiarPlantillaAsync(oferta.OfertaId, [.. Laborables([Nueve], 2)]);
+        var resumen = await GenerarCuposAsync(oferta.OfertaId);
+
+        var conHistorial = await LeerCupoAsync(cupo.CupoId);
+        (conHistorial.Ocupados, conHistorial.Cerrado).ShouldBe(((short)0, true));
+        resumen.CuposEliminados.ShouldBe(4);                                 // 5 días hábiles − 1 con historial
+        (await GenerarCuposAsync(oferta.OfertaId)).ShouldBe(ResumenGeneracion.Vacio);
+    }
+
+    [Fact]
+    public async Task RN04_si_falla_una_oferta_las_demas_se_generan_y_el_proceso_reporta_el_error()
+    {
+        FijarReloj(Hoy, new TimeOnly(18, 0));
+        var falla = await OfertaAsync(diasVentana: 7);
+        var sana = await OfertaAsync(diasVentana: 7);
+        // Una restricción de prueba hace fallar los INSERT de una sola oferta (un disparador no sirve: EF usa OUTPUT).
+        var restriccion = string.Create(CultureInfo.InvariantCulture,
+            $"ALTER TABLE dbo.Cupo WITH NOCHECK ADD CONSTRAINT CK_PruebaFallaCupo CHECK (OfertaId <> {falla.OfertaId})");
+        await ConDbAsync(db => db.Database.ExecuteSqlRawAsync(restriccion));
+        try
+        {
+            var error = await Should.ThrowAsync<GeneracionIncompletaException>(
+                ConServiciosAsync(s => s.GetRequiredService<GeneradorCupos>().GenerarTodasAsync(CancellationToken.None)));
+
+            error.OfertasFallidas.ShouldBe([falla.OfertaId]);
+            (await CuposAsync(sana.OfertaId)).Count.ShouldBe(10);            // 5 días hábiles × 2 horas
+            (await CuposAsync(falla.OfertaId)).ShouldBeEmpty();
+        }
+        finally
+        {
+            await ConDbAsync(db => db.Database.ExecuteSqlRawAsync("ALTER TABLE dbo.Cupo DROP CONSTRAINT IF EXISTS CK_PruebaFallaCupo"));
+        }
+    }
+
+    [Fact]
+    public async Task RN04_si_la_hora_vuelve_a_la_plantilla_se_reabren_solo_los_cupos_que_cerro_la_plantilla()
+    {
+        FijarReloj(Hoy, new TimeOnly(18, 0));
+        var oferta = await OfertaAsync(diasVentana: 7);
+        await GenerarCuposAsync(oferta.OfertaId);
+        var diez = (await CuposAsync(oferta.OfertaId)).Where(c => c.Hora == Diez).ToList();
+        var (conCita, aMano, enBloqueo) = (diez[0].CupoId, diez[1].CupoId, diez[2].CupoId);
+        await ConDbAsync(db => db.Cupos.Where(c => c.CupoId == conCita || c.CupoId == enBloqueo)
+            .ExecuteUpdateAsync(s => s.SetProperty(c => c.Ocupados, (short)1)));
+        await CerrarAManoAsync(oferta, aMano);
+        await CambiarPlantillaAsync(oferta.OfertaId, [.. Laborables([Nueve], 2)]);
+        await GenerarCuposAsync(oferta.OfertaId);
+        await BloquearAsync(oferta, diez[2].Fecha);
+
+        await CambiarPlantillaAsync(oferta.OfertaId, [.. Laborables([Nueve, Diez], 2)]);
+        await GenerarCuposAsync(oferta.OfertaId);
+
+        (await LeerCupoAsync(conCita)).Cerrado.ShouldBeFalse();
+        (await LeerCupoAsync(aMano)).Cerrado.ShouldBeTrue();
+        (await LeerCupoAsync(enBloqueo)).Cerrado.ShouldBeTrue();
+        (await GenerarCuposAsync(oferta.OfertaId)).ShouldBe(ResumenGeneracion.Vacio);
+    }
+
+    private async Task CerrarAManoAsync(OfertaPrueba oferta, int cupoId)
+    {
+        using var supervisor = await ClienteComoAsync(Roles.Supervisor, oferta.ModuloId);
+        var version = (await supervisor.Http.GetFromJsonAsync<List<CupoAdmin>>($"/api/admin/ofertas/{oferta.OfertaId}/cupos", ClienteTiie.Json))!
+            .Single(c => c.CupoId == cupoId).Version;
+        (await supervisor.Http.PatchAsJsonAsync($"/api/admin/cupos/{cupoId}", new { cerrado = true, version }, ClienteTiie.Json))
+            .StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    private async Task BloquearAsync(OfertaPrueba oferta, DateOnly fecha)
+    {
+        using var supervisor = await ClienteComoAsync(Roles.Supervisor, oferta.ModuloId);
+        (await supervisor.PostAsync("/api/admin/bloqueos", new { desde = fecha, hasta = fecha, moduloId = oferta.ModuloId, motivo = "Obra" }))
+            .StatusCode.ShouldBe(HttpStatusCode.Created);
     }
 
     [Fact]

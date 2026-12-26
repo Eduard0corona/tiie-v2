@@ -18,7 +18,7 @@ namespace Tiie.Infraestructura.Datos.Migraciones
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("dbo")
-                .HasAnnotation("ProductVersion", "10.0.13")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -191,13 +191,28 @@ namespace Tiie.Infraestructura.Datos.Migraciones
                     b.Property<short>("Capacidad")
                         .HasColumnType("smallint");
 
+                    b.Property<bool>("CapacidadManual")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
                     b.Property<bool>("Cerrado")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<bool>("CierreManual")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
                         .HasDefaultValue(false);
 
                     b.Property<DateOnly>("Fecha")
                         .HasColumnType("date");
+
+                    b.Property<bool>("FueraDePlantilla")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
 
                     b.Property<TimeOnly>("Hora")
                         .HasPrecision(0)

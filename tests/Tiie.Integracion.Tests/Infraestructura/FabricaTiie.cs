@@ -36,6 +36,9 @@ public sealed class FabricaTiie : WebApplicationFactory<Program>, IAsyncLifetime
 
     public CorreoEnMemoria Correos { get; } = new();
 
+    /// <summary>Fallas transitorias simuladas al confirmar transacciones; cada prueba empieza sin armar.</summary>
+    public FallasTransitorias Fallas { get; } = new();
+
     public LogsEnMemoria Logs { get; } = new();
 
     public string CadenaConexion => new SqlConnectionStringBuilder(_sql.GetConnectionString())
@@ -76,6 +79,7 @@ public sealed class FabricaTiie : WebApplicationFactory<Program>, IAsyncLifetime
         Tiempo.Fijar(DateTimeOffset.UtcNow);
         Correos.Limpiar();
         Logs.Limpiar();
+        Fallas.Desarmar();
     }
 
     public ClienteTiie CrearCliente() => new(CreateClient(new WebApplicationFactoryClientOptions
@@ -114,6 +118,7 @@ public sealed class FabricaTiie : WebApplicationFactory<Program>, IAsyncLifetime
             s.AddSingleton<ICorreo>(Correos);
             s.RemoveAll<ICaptcha>();
             s.AddSingleton<ICaptcha, CaptchaPruebas>();
+            s.ConfigureDbContext<TiieDbContext>(o => o.AddInterceptors(Fallas));
         });
     }
 

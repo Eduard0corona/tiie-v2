@@ -166,7 +166,10 @@ erDiagram
 | `Hora` | `time(0)` | No | |
 | `Capacidad` | `smallint` | No | `CHECK (Capacidad > 0)` |
 | `Ocupados` | `smallint` | No | 0 por omisión; `CHECK (Ocupados BETWEEN 0 AND Capacidad)` |
-| `Cerrado` | `bit` | No | 0 por omisión; lo pone un bloqueo o el generador |
+| `Cerrado` | `bit` | No | 0 por omisión; lo pone un bloqueo, el personal o el generador |
+| `CierreManual` | `bit` | No | 0 por omisión; el personal lo cerró desde el panel y quitar un bloqueo no lo reabre |
+| `FueraDePlantilla` | `bit` | No | 0 por omisión; su hora salió de la plantilla. Quitar un bloqueo no lo reabre; el generador sí, si la hora vuelve |
+| `CapacidadManual` | `bit` | No | 0 por omisión; el personal ajustó la capacidad y el generador ya no la cambia |
 | `RowVersion` | `rowversion` | No | |
 
 Índices: único `UX_Cupo_OfertaFechaHora (OfertaId, Fecha, Hora) INCLUDE (Capacidad, Ocupados, Cerrado)` para disponibilidad, e `IX_Cupo_Fecha (Fecha) INCLUDE (OfertaId, Hora)` para el cierre diario y los recordatorios.

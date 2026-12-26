@@ -67,6 +67,9 @@ internal sealed class CupoConfiguracion : IEntityTypeConfiguration<Cupo>
         b.HasKey(c => c.CupoId);
         b.Property(c => c.Ocupados).HasDefaultValue((short)0);
         b.Property(c => c.Cerrado).HasDefaultValue(false);
+        b.Property(c => c.CierreManual).HasDefaultValue(false);
+        b.Property(c => c.FueraDePlantilla).HasDefaultValue(false);
+        b.Property(c => c.CapacidadManual).HasDefaultValue(false);
         b.Property(c => c.RowVersion).IsRowVersion();
         b.HasIndex(c => new { c.OfertaId, c.Fecha, c.Hora })
             .IsUnique()
