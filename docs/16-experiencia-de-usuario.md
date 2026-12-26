@@ -131,7 +131,7 @@ Tokens en `src/styles/index.css` (`@theme`). Guinda es la marca y las acciones; 
 - Franja «Sitio oficial del Gobierno del Estado de Sinaloa» y encabezado fijo con Trámites, Sedes, Preguntas (escritorio), «Mi cita» y «Agendar» (se oculta dentro del asistente).
 - Pie con enlaces a las tareas y a la información, y el aviso de privacidad.
 - «Ir al contenido» lleva el foco a `<main>`.
-- **Aviso del administrador** (opcional), al inicio de `<main>` en la portada, el asistente (`/agendar`), Mi cita y recuperar (`/recuperar`): franja con un ícono y el texto, informativa (guinda clara) o importante (ámbar). Solo aparece entre sus fechas ([contenido editable](#contenido-editable)). No se muestra en el aviso de privacidad ni en las páginas de error. Al estar dentro de `<main>`, «Ir al contenido» no lo salta.
+- **Aviso del administrador** (opcional), al inicio de `<main>` en la portada, el asistente (`/agendar`), Mi cita y recuperar (`/recuperar`): franja con un ícono y el texto, informativa (guinda clara) o importante (ámbar). Solo aparece entre sus fechas ([contenido editable](#contenido-editable)). No se muestra en el aviso de privacidad ni en las páginas de error, incluida «Página no encontrada» para direcciones que solo empiezan igual (`/recuperar-x`, `/recuperar/abc`): la ruta se compara completa, como la compara el router. Al estar dentro de `<main>`, «Ir al contenido» no lo salta.
 
 ### Portada (`/`)
 

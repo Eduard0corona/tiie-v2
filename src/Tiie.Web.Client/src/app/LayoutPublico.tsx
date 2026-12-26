@@ -1,4 +1,4 @@
-import { Link, Outlet, useLocation } from 'react-router';
+import { Link, matchPath, Outlet, useLocation } from 'react-router';
 import { estiloBoton } from '@/components/ui/Boton';
 import { Contenedor } from '@/components/ui/Contenedor';
 import { Icono } from '@/components/ui/Icono';
@@ -14,9 +14,15 @@ const secciones = [
 const enlaceNavegacion =
   'inline-flex min-h-11 items-center rounded-lg px-3 font-medium text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-950';
 
+/**
+ * ¿La ruta es exactamente esta página? Se compara como lo hace el router, no por prefijo: así `/agendar-error` o
+ * `/recuperar/abc`, que caen en «Página no encontrada», no se toman por el asistente o por recuperar.
+ */
+const esPagina = (pagina: string, ruta: string) => matchPath({ path: pagina, end: true }, ruta) !== null;
+
 /** Páginas donde se muestra el aviso del administrador: donde se decide, se consulta o se recupera una cita. */
-const RUTAS_CON_AVISO = ['/agendar', '/mi-cita', '/recuperar'];
-const conAviso = (ruta: string) => ruta === '/' || RUTAS_CON_AVISO.some((r) => ruta.startsWith(r));
+const RUTAS_CON_AVISO = ['/', '/agendar', '/mi-cita', '/recuperar'];
+const conAviso = (ruta: string) => RUTAS_CON_AVISO.some((pagina) => esPagina(pagina, ruta));
 
 /**
  * Marco del sitio público. La franja superior identifica el sitio oficial (contra copias que piden datos);
@@ -25,7 +31,7 @@ const conAviso = (ruta: string) => ruta === '/' || RUTAS_CON_AVISO.some((r) => r
  */
 export function LayoutPublico() {
   const { pathname } = useLocation();
-  const enAsistente = pathname.startsWith('/agendar');
+  const enAsistente = esPagina('/agendar', pathname);
 
   return (
     <div className="flex min-h-dvh flex-col">
