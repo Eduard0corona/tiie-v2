@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Tiie.Aplicacion.Puertos;
 using Tiie.Dominio.Errores;
+using Tiie.Web.Infraestructura;
 
 namespace Tiie.Web.Errores;
 
@@ -39,7 +40,8 @@ public sealed class ManejadorExcepciones(IProblemDetailsService problemas, ILogg
 
         if (problema is null)
         {
-            logger.LogError(exception, "Error no controlado en {Metodo} {Ruta}", httpContext.Request.Method, httpContext.Request.Path);
+            logger.LogError(exception, "Error no controlado en {Metodo} {Ruta}", httpContext.Request.Method,
+                Observabilidad.RutaRegistrable(httpContext.Request.Path));
             problema = Problema(CodigoError.ErrorInterno);
         }
 

@@ -138,13 +138,15 @@ public sealed class GeneradorCupos(ITiieDb db, RelojAgenda reloj, ILogger<Genera
         }
 
         // Si la hora volvió a la plantilla, el cupo queda como si fuera nuevo: abierto, salvo bloqueo o cierre del personal.
+        // Una apertura del personal sigue mandando sobre el bloqueo; sin bloqueo ya no hace falta.
         foreach (var (bloqueado, ids) in deVuelta.Where(d => d.Value.Count > 0))
         {
             actualizados += await db.Cupos
                 .Where(c => ids.Contains(c.CupoId))
                 .ExecuteUpdateAsync(s => s
                     .SetProperty(c => c.FueraDePlantilla, false)
-                    .SetProperty(c => c.Cerrado, c => bloqueado || c.CierreManual), ct);
+                    .SetProperty(c => c.Cerrado, c => c.CierreManual || (bloqueado && !c.AperturaManual))
+                    .SetProperty(c => c.AperturaManual, c => bloqueado && c.AperturaManual), ct);
         }
 
         var eliminados = 0;
@@ -153,16 +155,18 @@ public sealed class GeneradorCupos(ITiieDb db, RelojAgenda reloj, ILogger<Genera
             // Solo se borra un cupo que nunca tuvo citas (una cancelada o reprogramada sigue apuntando a él) ni ajustes
             // del personal, que se conservan por si la hora vuelve.
             eliminados = await db.Cupos
-                .Where(c => sinHora.Contains(c.CupoId) && c.Ocupados == 0 && !c.CierreManual && !c.CapacidadManual)
+                .Where(c => sinHora.Contains(c.CupoId) && c.Ocupados == 0 && !c.CierreManual && !c.CapacidadManual && !c.AperturaManual)
                 .Where(c => !db.Citas.Any(x => x.CupoId == c.CupoId))
                 .ExecuteDeleteAsync(ct);
-            // Los demás se cierran para que no acepten más reservas; en el resumen cuentan solo los que tienen citas vigentes.
+            // Los demás se cierran para que no acepten más reservas, salvo los que abrió el personal: esos siguen
+            // abiertos y quedan marcados fuera de la plantilla para «Volver a la plantilla». En el resumen cuentan
+            // solo los que se cierran con citas vigentes.
             conCitasSinCambio += await db.Cupos
-                .Where(c => sinHora.Contains(c.CupoId) && !c.FueraDePlantilla && c.Ocupados > 0 && !c.Cerrado)
+                .Where(c => sinHora.Contains(c.CupoId) && !c.FueraDePlantilla && c.Ocupados > 0 && !c.Cerrado && !c.AperturaManual)
                 .ExecuteUpdateAsync(s => s.SetProperty(c => c.Cerrado, true).SetProperty(c => c.FueraDePlantilla, true), ct);
             await db.Cupos
                 .Where(c => sinHora.Contains(c.CupoId) && !c.FueraDePlantilla)
-                .ExecuteUpdateAsync(s => s.SetProperty(c => c.Cerrado, true).SetProperty(c => c.FueraDePlantilla, true), ct);
+                .ExecuteUpdateAsync(s => s.SetProperty(c => c.Cerrado, c => !c.AperturaManual).SetProperty(c => c.FueraDePlantilla, true), ct);
         }
 
         if (nuevos.Count > 0)

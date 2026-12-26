@@ -289,7 +289,7 @@ Las listas se filtran a los módulos del usuario; un recurso de otro módulo res
 | POST | `/api/admin/citas/{citaId}/reprogramacion` | Personal + módulo | `{ cupoId, motivo }` | 200 `{ citaId, folio }` |
 | POST | `/api/admin/citas/{citaId}/reenvio` | Personal + módulo | — | 202; encola la confirmación otra vez |
 | GET | `/api/admin/citas/{citaId}/comprobante.pdf` | Personal + módulo | — | PDF |
-| GET | `/api/admin/ofertas/{ofertaId}/cupos` | Personal + módulo | `desde`, `hasta` (admite hoy) | `[{ cupoId, fecha, hora, capacidad, ocupados, cerrado, motivoCierre, capacidadManual, version }]`; `motivoCierre` es `Personal`, `Bloqueo`, `FueraDePlantilla` o `null` si está abierto |
+| GET | `/api/admin/ofertas/{ofertaId}/cupos` | Personal + módulo | `desde`, `hasta` (admite hoy) | `[{ cupoId, fecha, hora, capacidad, ocupados, cerrado, motivoCierre, capacidadManual, aperturaManual, version }]`; `motivoCierre` es `Personal`, `Bloqueo`, `FueraDePlantilla` o `null` si está abierto; `aperturaManual` dice si el personal lo abrió aunque lo cerraban un bloqueo o la plantilla |
 
 ### Catálogos
 

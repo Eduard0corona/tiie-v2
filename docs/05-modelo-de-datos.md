@@ -169,6 +169,7 @@ erDiagram
 | `Cerrado` | `bit` | No | 0 por omisión; lo pone un bloqueo, el personal o el generador |
 | `CierreManual` | `bit` | No | 0 por omisión; el personal lo cerró desde el panel y quitar un bloqueo no lo reabre. «Volver a la plantilla» lo quita |
 | `FueraDePlantilla` | `bit` | No | 0 por omisión; su hora salió de la plantilla. Quitar un bloqueo no lo reabre; el generador sí, si la hora vuelve |
+| `AperturaManual` | `bit` | No | 0 por omisión; el personal lo abrió aunque lo cerraban un bloqueo o la plantilla, y el generador no lo borra ni lo cierra. Un bloqueo nuevo y «Volver a la plantilla» lo quitan |
 | `CapacidadManual` | `bit` | No | 0 por omisión; el personal ajustó la capacidad y el generador ya no la cambia. «Volver a la plantilla» lo quita |
 | `RowVersion` | `rowversion` | No | |
 

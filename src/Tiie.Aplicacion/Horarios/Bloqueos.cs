@@ -102,8 +102,9 @@ public sealed class BloqueosManejador(
             };
             db.Bloqueos.Add(nuevo);
             await db.SaveChangesAsync(ct2);
+            // Un bloqueo nuevo manda sobre una apertura anterior del personal.
             var filas = await CuposDe(nuevo).Where(c => !c.Cerrado)
-                .ExecuteUpdateAsync(s => s.SetProperty(c => c.Cerrado, true), ct2);
+                .ExecuteUpdateAsync(s => s.SetProperty(c => c.Cerrado, true).SetProperty(c => c.AperturaManual, false), ct2);
             return (nuevo, filas);
         }, ct);
 

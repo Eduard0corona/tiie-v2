@@ -88,9 +88,10 @@ public enum MotivoCierre
 
 /// <param name="MotivoCierre">Vacío si el cupo está abierto.</param>
 /// <param name="CapacidadManual">El personal fijó la capacidad y la plantilla ya no la cambia.</param>
+/// <param name="AperturaManual">El personal lo abrió aunque un bloqueo o la plantilla lo cerraban.</param>
 public sealed record CupoAdmin(
     int CupoId, DateOnly Fecha, TimeOnly Hora, short Capacidad, short Ocupados, bool Cerrado, MotivoCierre? MotivoCierre,
-    bool CapacidadManual, string Version);
+    bool CapacidadManual, bool AperturaManual, string Version);
 
 public sealed record AjusteCupo(short? Capacidad, bool? Cerrado, string? Version);
 
@@ -108,6 +109,7 @@ public sealed class CuposManejador(
             : c.FueraDePlantilla ? MotivoCierre.FueraDePlantilla
             : MotivoCierre.Bloqueo,
         c.CapacidadManual,
+        c.AperturaManual,
         Versiones.ATexto(c.RowVersion));
 
     /// <summary>Cupos de una oferta; por omisión de hoy al final de la ventana (el personal también ve hoy).</summary>
@@ -131,7 +133,8 @@ public sealed class CuposManejador(
     /// <summary>
     /// Cambia capacidad o cierre con un UPDATE condicional: la capacidad nunca queda por debajo de los lugares
     /// ocupados, aunque entre una reserva en ese instante (RN-02). Lo que el personal cambia aquí queda fijo: quitar
-    /// un bloqueo no reabre su cierre y el generador no revierte su capacidad (docs/03#generación-de-cupos).
+    /// un bloqueo no reabre su cierre, el generador no revierte su capacidad ni borra o cierra lo que abrió
+    /// (docs/03#generación-de-cupos).
     /// </summary>
     public async Task<CupoAdmin> AjustarAsync(int cupoId, AjusteCupo ajuste, CancellationToken ct)
     {
@@ -153,12 +156,20 @@ public sealed class CuposManejador(
         // Solo un cambio real cuenta como decisión del personal; la versión garantiza que «cupo» sigue vigente.
         var cierreManual = cerrado == cupo.Cerrado ? cupo.CierreManual : cerrado;
         var capacidadManual = cupo.CapacidadManual || capacidad != cupo.Capacidad;
+        // Abrir cuenta como apertura manual solo si la plantilla o un bloqueo lo tendrían cerrado; reabrir lo que
+        // cerró el mismo personal lo devuelve a como estaba. Cerrar quita la apertura.
+        var abre = cupo.Cerrado && !cerrado;
+        var cambiaCierre = cerrado != cupo.Cerrado;
         var filas = await db.Cupos
             .Where(c => c.CupoId == cupoId && c.RowVersion == version && c.Ocupados <= capacidad)
             .ExecuteUpdateAsync(s => s
                 .SetProperty(c => c.Capacidad, capacidad)
                 .SetProperty(c => c.Cerrado, cerrado)
                 .SetProperty(c => c.CierreManual, cierreManual)
+                .SetProperty(c => c.AperturaManual, c => abre
+                    ? c.FueraDePlantilla || db.Bloqueos.Any(b => b.Desde <= c.Fecha && b.Hasta >= c.Fecha
+                        && ((b.ModuloId == null && b.OfertaId == null) || b.ModuloId == cupo.ModuloId || b.OfertaId == c.OfertaId))
+                    : !cambiaCierre && c.AperturaManual)
                 .SetProperty(c => c.CapacidadManual, capacidadManual), ct);
         if (filas == 0)
         {
@@ -175,9 +186,10 @@ public sealed class CuposManejador(
 
     /// <summary>
     /// Quita los ajustes del personal y deja el cupo como lo dejaría la plantilla: la capacidad vuelve a los turnos de
-    /// su hora (nunca por debajo de los ocupados, RN-02) y un cierre a mano se quita, salvo que un bloqueo cubra la
-    /// fecha (RN-07) o la hora ya no esté en la plantilla. Con la versión vigente, igual que el ajuste. Solo de hoy en
-    /// adelante: la capacidad de un día pasado cuenta en el reporte de ocupación y la plantilla tampoco la cambia.
+    /// su hora (nunca por debajo de los ocupados, RN-02) y queda cerrado solo si un bloqueo cubre la fecha (RN-07) o
+    /// la hora ya no está en la plantilla, lo haya cerrado o abierto el personal. Con la versión vigente, igual que el
+    /// ajuste. Solo de hoy en adelante: la capacidad de un día pasado cuenta en el reporte de ocupación y la plantilla
+    /// tampoco la cambia.
     /// </summary>
     public async Task<CupoAdmin> RestablecerAsync(int cupoId, RestablecerCupo solicitud, CancellationToken ct)
     {
@@ -206,10 +218,10 @@ public sealed class CuposManejador(
             .ExecuteUpdateAsync(s => s
                 .SetProperty(c => c.Capacidad, c => !c.CapacidadManual || capacidadPlantilla < 0 ? c.Capacidad
                     : c.Ocupados > capacidadPlantilla ? c.Ocupados : capacidadPlantilla)
-                .SetProperty(c => c.Cerrado, c => !c.CierreManual ? c.Cerrado
-                    : c.FueraDePlantilla || db.Bloqueos.Any(b => b.Desde <= c.Fecha && b.Hasta >= c.Fecha
-                        && ((b.ModuloId == null && b.OfertaId == null) || b.ModuloId == cupo.ModuloId || b.OfertaId == c.OfertaId)))
+                .SetProperty(c => c.Cerrado, c => c.FueraDePlantilla || db.Bloqueos.Any(b => b.Desde <= c.Fecha && b.Hasta >= c.Fecha
+                    && ((b.ModuloId == null && b.OfertaId == null) || b.ModuloId == cupo.ModuloId || b.OfertaId == c.OfertaId)))
                 .SetProperty(c => c.CierreManual, false)
+                .SetProperty(c => c.AperturaManual, false)
                 .SetProperty(c => c.CapacidadManual, false), ct);
         if (filas == 0)
             throw new Dominio.Errores.ReglaNegocioException(Dominio.Errores.CodigoError.Conflicto);

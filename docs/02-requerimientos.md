@@ -93,7 +93,7 @@
 
 - Aplica las mismas reglas que la reserva pública, sin captcha, y puede usar cupos de hoy con hora posterior a la actual (RN-18).
 - La cita queda con origen Ventanilla y con el usuario que la registró.
-- El correo es opcional: si se captura, se envía la confirmación; si no, el personal imprime el comprobante.
+- El correo es opcional: si se captura, se envía la confirmación; si no, el personal imprime el comprobante. El contacto de la cita es solo el que se captura en esa reserva: no se usa el correo de una reserva anterior con la misma CURP, porque cualquiera que la conozca pudo haberlo escrito.
 
 ### RF-11 · Cancelar o reprogramar por el personal
 

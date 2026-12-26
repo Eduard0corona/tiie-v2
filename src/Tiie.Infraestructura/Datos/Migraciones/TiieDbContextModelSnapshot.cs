@@ -188,6 +188,11 @@ namespace Tiie.Infraestructura.Datos.Migraciones
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("CupoId"));
 
+                    b.Property<bool>("AperturaManual")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
                     b.Property<short>("Capacidad")
                         .HasColumnType("smallint");
 

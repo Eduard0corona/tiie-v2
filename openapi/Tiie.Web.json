@@ -3741,6 +3741,7 @@
           "cerrado",
           "motivoCierre",
           "capacidadManual",
+          "aperturaManual",
           "version"
         ],
         "type": "object",
@@ -3779,6 +3780,9 @@
             ]
           },
           "capacidadManual": {
+            "type": "boolean"
+          },
+          "aperturaManual": {
             "type": "boolean"
           },
           "version": {

@@ -90,6 +90,7 @@ export function cupoAdmin(parcial: Partial<Esquemas['CupoAdmin']> = {}): Esquema
     cerrado: false,
     motivoCierre: null,
     capacidadManual: false,
+    aperturaManual: false,
     version: 'AAAAAAAAC1A=',
     ...parcial,
   };

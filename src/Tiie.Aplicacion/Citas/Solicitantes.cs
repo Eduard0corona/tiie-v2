@@ -11,8 +11,9 @@ public sealed record DatosSolicitante(
 public static class Solicitantes
 {
     /// <summary>
-    /// Busca al solicitante por su CURP y actualiza su contacto con el de esta reserva, o lo crea (RN-15).
-    /// Un correo o celular vacío en ventanilla no borra el que ya tenía.
+    /// Busca al solicitante por su CURP y actualiza sus datos con los de esta reserva, o lo crea (RN-15). El contacto
+    /// es solo el que se capturó ahora, aunque venga vacío: cualquiera que conozca una CURP puede reservar con ella,
+    /// así que un correo de una reserva anterior no recibe los avisos ni el enlace de la nueva cita (RF-10).
     /// </summary>
     public static async Task<Solicitante> ObtenerOActualizarAsync(
         ITiieDb db, DatosCurp curp, DatosSolicitante datos, CancellationToken ct)
@@ -38,10 +39,8 @@ public static class Solicitantes
         solicitante.ApellidoMaterno = string.IsNullOrWhiteSpace(datos.ApellidoMaterno) ? null : datos.ApellidoMaterno.Trim();
         solicitante.FechaNacimiento = curp.FechaNacimiento;
         solicitante.Sexo = curp.Sexo;
-        if (!string.IsNullOrWhiteSpace(datos.Celular))
-            solicitante.Celular = datos.Celular.Trim();
-        if (!string.IsNullOrWhiteSpace(datos.Correo))
-            solicitante.Correo = datos.Correo.Trim();
+        solicitante.Celular = string.IsNullOrWhiteSpace(datos.Celular) ? null : datos.Celular.Trim();
+        solicitante.Correo = string.IsNullOrWhiteSpace(datos.Correo) ? null : datos.Correo.Trim();
         return solicitante;
     }
 }

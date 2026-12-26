@@ -23,7 +23,8 @@ const MOTIVOS: Record<MotivoCierre, { texto: string; tono: TonoInsignia }> = {
 };
 
 /** Solo lo que decidió el personal se devuelve a la plantilla; un bloqueo o la plantilla se cambian en su página. */
-const tieneAjusteManual = (cupo: CupoAdmin) => cupo.motivoCierre === 'Personal' || cupo.capacidadManual;
+const tieneAjusteManual = (cupo: CupoAdmin) =>
+  cupo.motivoCierre === 'Personal' || cupo.capacidadManual || cupo.aperturaManual;
 
 /**
  * Cupos generados de una oferta en un rango; el supervisor ajusta capacidad o los cierra (RF-14) y puede devolver a la
@@ -109,11 +110,11 @@ export function TablaCupos({ ofertaId, editable }: { ofertaId: number; editable:
       {rangoValido && cupos.isPending && <Cargando texto="Cargando cupos…" />}
       {cupos.isError && <ErrorPanel error={cupos.error} />}
       {cupos.data?.length === 0 && <p className="text-slate-700">No hay cupos en esas fechas.</p>}
-      {cupos.data?.some((c) => c.cerrado || c.capacidadManual) && (
+      {cupos.data?.some((c) => c.cerrado || c.capacidadManual || c.aperturaManual) && (
         <p className="max-w-3xl text-sm text-slate-700">
-          «Cerrado a mano» y «Capacidad manual» son ajustes del personal: la plantilla no los cambia hasta que
-          uses «Volver a la plantilla». Un cupo «Por bloqueo» se abre al quitar el bloqueo y uno «Fuera de la
-          plantilla», si su hora vuelve a la plantilla.
+          «Cerrado a mano», «Abierto a mano» y «Capacidad manual» son ajustes del personal: la plantilla no
+          los cambia hasta que uses «Volver a la plantilla». Un cupo «Por bloqueo» se abre al quitar el
+          bloqueo y uno «Fuera de la plantilla», si su hora vuelve a la plantilla.
         </p>
       )}
       {cupos.data && cupos.data.length > 0 && (
@@ -247,6 +248,7 @@ function FilaCupo({
           {cupo.motivoCierre && (
             <Insignia tono={MOTIVOS[cupo.motivoCierre].tono}>{MOTIVOS[cupo.motivoCierre].texto}</Insignia>
           )}
+          {cupo.aperturaManual && <Insignia tono="aviso">Abierto a mano</Insignia>}
         </span>
       </td>
       {editable && !modificable && (
