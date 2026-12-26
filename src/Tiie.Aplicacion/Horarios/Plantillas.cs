@@ -138,10 +138,13 @@ public sealed class CuposManejador(
         ArgumentNullException.ThrowIfNull(ajuste);
         var cupo = await db.Cupos.AsNoTracking()
             .Where(c => c.CupoId == cupoId)
-            .Select(c => new { c.Oferta.ModuloId, c.Capacidad, c.Cerrado, c.CierreManual, c.CapacidadManual })
+            .Select(c => new { c.Oferta.ModuloId, c.Fecha, c.Capacidad, c.Cerrado, c.CierreManual, c.CapacidadManual })
             .SingleOrDefaultAsync(ct) ?? throw new NoEncontradoException();
         alcance.ExigirAcceso(cupo.ModuloId);
         var version = Versiones.DeTexto(ajuste.Version);
+        // La capacidad de un día pasado cuenta en el reporte de ocupación; hoy sí se ajusta desde el mostrador.
+        if (cupo.Fecha < reloj.HoyLocal())
+            throw Validaciones.Error("fecha", "Un cupo de un día pasado ya no se puede ajustar.");
         if (ajuste.Capacidad is <= 0)
             throw Validaciones.Error("capacidad", "La capacidad debe ser mayor que cero.");
 
