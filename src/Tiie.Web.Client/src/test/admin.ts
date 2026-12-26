@@ -88,6 +88,8 @@ export function cupoAdmin(parcial: Partial<Esquemas['CupoAdmin']> = {}): Esquema
     capacidad: 4,
     ocupados: 1,
     cerrado: false,
+    motivoCierre: null,
+    capacidadManual: false,
     version: 'AAAAAAAAC1A=',
     ...parcial,
   };
@@ -182,6 +184,14 @@ export const admin = {
           }),
         );
       },
+    ),
+
+  restablecerCupo: (
+    respuesta: (cupoId: number, cuerpo: Esquemas['RestablecerCupo']) => Respuesta<Esquemas['CupoAdmin']>,
+  ) =>
+    http.post<{ cupoId: string }, Esquemas['RestablecerCupo'], Esquemas['CupoAdmin'] | ProblemaApi>(
+      '/api/admin/cupos/:cupoId/restablecimiento',
+      async ({ params, request }) => json(respuesta(Number(params.cupoId), await request.json())),
     ),
 
   agenda: (

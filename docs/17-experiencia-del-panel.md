@@ -120,3 +120,4 @@ Playwright compara por subcadena: ningún otro título debe contener «agenda de
 | H-3.22 Atajos en la agenda | Con una fila enfocada, A marca Atendida y N marca No asistió, con confirmación accesible | Could | Pendiente |
 | H-3.23 Prueba con personal de módulo | Tres capturistas registran una mañana simulada; tiempo por persona atendida y errores | Must antes de la puerta de la Fase 3 | Pendiente |
 | H-3.24 Portada editable | Encabezado, aviso con fechas y preguntas frecuentes desde el panel; vista previa con los componentes del sitio; control de versión y bitácora | Must | Hecha |
+| H-3.25 Ajustes manuales a la vista | En los cupos de la oferta, cada cupo cerrado dice si lo cerró el personal, un bloqueo o la plantilla, y se marca la capacidad fija; el supervisor devuelve un cupo a la plantilla con un botón y la capturista solo ve los motivos | Should | Hecha |

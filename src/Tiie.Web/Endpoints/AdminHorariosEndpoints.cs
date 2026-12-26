@@ -19,6 +19,8 @@ internal static class AdminHorariosEndpoints
 
         editar.MapPatch("/cupos/{cupoId:int}", async (int cupoId, AjusteCupo ajuste, CuposManejador m, CancellationToken ct) =>
             TypedResults.Ok(await m.AjustarAsync(cupoId, ajuste, ct)));
+        editar.MapPost("/cupos/{cupoId:int}/restablecimiento", async (int cupoId, RestablecerCupo solicitud, CuposManejador m, CancellationToken ct) =>
+            TypedResults.Ok(await m.RestablecerAsync(cupoId, solicitud, ct)));
 
         ver.MapGet("/bloqueos", async (DateOnly? desde, DateOnly? hasta, int? moduloId, BloqueosManejador m, CancellationToken ct) =>
             TypedResults.Ok(await m.ListarAsync(desde, hasta, moduloId, ct)));
