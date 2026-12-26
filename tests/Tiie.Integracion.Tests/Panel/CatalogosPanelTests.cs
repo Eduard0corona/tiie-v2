@@ -121,6 +121,35 @@ public sealed class CatalogosPanelTests(FabricaTiie fabrica) : PruebaIntegracion
     }
 
     [Fact]
+    public async Task RF13_dos_ediciones_que_solo_cambian_requisitos_no_se_pisan_la_segunda_responde_Conflicto()
+    {
+        using var admin = await ClienteComoAsync(Roles.Administrador);
+        object Datos(string requisito, string version) => new
+        {
+            nombre = "Reposición",
+            requisitos = new object[] { new { nivelEscolarId = (byte?)null, texto = requisito } },
+            activo = true,
+            version,
+        };
+        var creado = await (await admin.PostAsync("/api/admin/tipos-tramite", new
+        {
+            nombre = "Reposición",
+            requisitos = new object[] { new { nivelEscolarId = (byte?)null, texto = "CURP." } },
+        })).LeerAsync<TipoTramiteDetalle>();
+
+        // Las dos personas abrieron la misma versión; cada una cambia solo la lista de requisitos.
+        var primera = await (await admin.Http.PutAsJsonAsync($"/api/admin/tipos-tramite/{creado.TipoTramiteId}",
+            Datos("Acta de nacimiento.", creado.Version), ClienteTiie.Json)).LeerAsync<TipoTramiteDetalle>();
+        var segunda = await admin.Http.PutAsJsonAsync($"/api/admin/tipos-tramite/{creado.TipoTramiteId}",
+            Datos("Comprobante de domicilio.", creado.Version), ClienteTiie.Json);
+
+        primera.Version.ShouldNotBe(creado.Version);
+        segunda.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await segunda.CodigoAsync()).ShouldBe(nameof(CodigoError.Conflicto));
+        (await ConDbAsync(db => db.Requisitos.Select(r => r.Texto).ToListAsync())).ShouldBe(["Acta de nacimiento."]);
+    }
+
+    [Fact]
     public async Task RF13_el_supervisor_crea_una_oferta_de_su_modulo_y_se_generan_sus_cupos()
     {
         FijarReloj(Hoy, new TimeOnly(18, 0));

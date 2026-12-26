@@ -24,6 +24,7 @@ const fueraDePlantilla = cupoAdmin({
   motivoCierre: 'FueraDePlantilla',
 });
 const abierto = cupoAdmin({ cupoId: 904, hora: '12:00' });
+const abiertoAMano = cupoAdmin({ cupoId: 905, hora: '13:00', aperturaManual: true, version: 'v-905' });
 
 function manejadores(rol: 'Supervisor' | 'Capturista', cupos: () => CupoAdmin[]) {
   return [
@@ -55,6 +56,19 @@ describe('Cupos de la oferta', () => {
     expect(within(fila('12:00')).queryByText(/a mano|bloqueo|plantilla|manual/i)).not.toBeInTheDocument();
     // Solo lo que ajustó el personal se puede devolver a la plantilla.
     expect(screen.getAllByRole('button', { name: /^Volver a la plantilla/ })).toHaveLength(1);
+  });
+
+  it('marca el cupo que el personal abrió aunque lo cerraban y permite devolverlo a la plantilla', async () => {
+    servidor.use(...manejadores('Supervisor', () => [abierto, abiertoAMano]));
+    renderizarRuta('/admin/ofertas/12');
+
+    await screen.findByRole('table', { name: 'Cupos de la oferta' });
+    expect(within(fila('13:00')).getByText('Abierto a mano')).toBeInTheDocument();
+    expect(within(fila('13:00')).getByRole('button', { name: /^Volver a la plantilla/ })).toBeInTheDocument();
+    expect(
+      within(fila('12:00')).queryByRole('button', { name: /^Volver a la plantilla/ }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText(/«Abierto a mano»/)).toBeInTheDocument();
   });
 
   it('devuelve un cupo a la plantilla con la versión vigente y avisa', async () => {

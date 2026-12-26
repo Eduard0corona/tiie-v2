@@ -25,6 +25,8 @@ Cada fila es al menos una prueba con el ID en su nombre.
 | Dos reservas simultáneas de la misma CURP en cupos distintos crean una sola cita | Integración | RN-01 |
 | La misma `Idempotency-Key` repetida devuelve la misma cita y ocupa un solo lugar | Integración | RF-03 |
 | Una `Idempotency-Key` ajena, sola o en reservas simultáneas, responde `Conflicto` y no da acceso a la cita | Integración | RN-16 |
+| Reintentos simultáneos de ventanilla con la misma clave devuelven la misma cita, sin error 500 | Integración | RF-10 |
+| Ventanilla sin correo no envía la cita al correo de una reserva anterior con la misma CURP | Integración | RF-10 |
 | Reservar en domingo, día inhábil, fuera de la ventana u hoy (web) es rechazado | Dominio e integración | RN-03, RN-06, RN-07, RN-08 |
 | A las 18:00 de Sinaloa (01:00 UTC del día siguiente) la ventana empieza mañana local | Dominio | RN-03, RNF-09 |
 | Cupo de hoy con hora futura se acepta en ventanilla y se rechaza en la web | Dominio | RN-18 |
@@ -41,12 +43,15 @@ Cada fila es al menos una prueba con el ID en su nombre.
 | `POST` sin `X-Tiie-Csrf` o con `Sec-Fetch-Site: cross-site` es rechazado | Integración | CSRF |
 | Las respuestas llevan CSP, HSTS, `nosniff` y `Referrer-Policy` | Integración | Cabeceras |
 | Un requisito de 5 000 caracteres se guarda y se imprime completo | Integración | RF-13 |
+| Dos ediciones que solo cambian requisitos no se pisan: la segunda responde `Conflicto` | Integración | RF-13 |
+| Un cupo que el personal abre no lo borra ni lo cierra el generador; «Volver a la plantilla» y un bloqueo nuevo lo cierran | Integración | RN-04, RN-07 |
 | El reporte del 1 al 31 incluye las citas del día 31 | Integración | RF-17 |
 | Si el correo falla, la cita existe y la notificación se reintenta con el retraso esperado | Aplicación | RF-04 |
 | Dos instancias del proceso de envío no mandan el mismo correo | Integración | Procesos |
 | El generador de cupos es idempotente y no toca cupos con citas | Integración | Generación de cupos |
 | El cierre diario solo afecta citas Agendada de fechas pasadas | Integración | RN-12 |
 | Los logs de una reserva no contienen CURP, correo, celular ni nombre | Integración | Privacidad |
+| El log de un error no controlado en `/mi-cita/{token}` no contiene el token | Aplicación | RN-16, privacidad |
 | `Tiie.Dominio` no referencia otros ensamblados; `Tiie.Aplicacion` no referencia `Infraestructura` ni `Web` | Aplicación | Arquitectura |
 
 ## Concurrencia

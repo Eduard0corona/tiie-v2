@@ -3414,6 +3414,7 @@ export interface components {
             cerrado: boolean;
             motivoCierre: null | components["schemas"]["MotivoCierre"];
             capacidadManual: boolean;
+            aperturaManual: boolean;
             version: string;
         };
         CupoDisponible: {
