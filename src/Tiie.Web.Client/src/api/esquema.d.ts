@@ -2559,6 +2559,56 @@ export interface paths {
         };
         trace?: never;
     };
+    "/api/admin/cupos/{cupoId}/restablecimiento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    cupoId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RestablecerCupo"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CupoAdmin"];
+                    };
+                };
+                /** @description Error como Problem Details con codigo. */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemaApi"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/bloqueos/{bloqueoId}/cancelacion-citas": {
         parameters: {
             query?: never;
@@ -3362,6 +3412,8 @@ export interface components {
             /** Format: int16 */
             ocupados: number;
             cerrado: boolean;
+            motivoCierre: null | components["schemas"]["MotivoCierre"];
+            capacidadManual: boolean;
             version: string;
         };
         CupoDisponible: {
@@ -3642,6 +3694,8 @@ export interface components {
             municipio: string;
             activo: boolean;
         };
+        /** @enum {unknown} */
+        MotivoCierre: "Bloqueo" | "Personal" | "FueraDePlantilla" | null;
         MovimientoCita: {
             /** Format: date-time */
             fecha: string;
@@ -3805,6 +3859,9 @@ export interface components {
         };
         RespuestaMfaActivada: {
             codigosRecuperacion: string[];
+        };
+        RestablecerCupo: {
+            version: null | string;
         };
         ResultadoActivacionModulo: {
             activo: boolean;

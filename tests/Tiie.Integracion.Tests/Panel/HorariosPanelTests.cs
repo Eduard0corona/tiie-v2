@@ -269,6 +269,161 @@ public sealed class HorariosPanelTests(FabricaTiie fabrica) : PruebaIntegracion(
         filas.ShouldAllBe(p => p.Hora == new TimeOnly(8, 0) && p.Turnos == 3);
     }
 
+    private static Task<HttpResponseMessage> AjustarAsync(ClienteTiie cliente, CupoAdmin cupo, object cambios) =>
+        cliente.Http.PatchAsJsonAsync($"/api/admin/cupos/{cupo.CupoId}", cambios, ClienteTiie.Json);
+
+    private static Task<HttpResponseMessage> RestablecerAsync(ClienteTiie cliente, int cupoId, string? version) =>
+        cliente.PostAsync($"/api/admin/cupos/{cupoId}/restablecimiento", new { version });
+
+    [Fact]
+    public async Task RN07_el_panel_muestra_por_que_esta_cerrado_cada_cupo_y_si_su_capacidad_es_manual()
+    {
+        FijarReloj(Hoy, new TimeOnly(18, 0));
+        var oferta = await OfertaAsync(diasVentana: 7);
+        await GenerarCuposAsync(oferta.OfertaId);
+        var miercoles = Jueves.AddDays(-1);
+        var conCita = await ConDbAsync(db => db.Cupos.Where(c => c.Fecha == miercoles && c.Hora == new TimeOnly(10, 0)).Select(c => c.CupoId).SingleAsync());
+        await ConDbAsync(db => db.Cupos.Where(c => c.CupoId == conCita).ExecuteUpdateAsync(s => s.SetProperty(c => c.Ocupados, (short)1)));
+        using var supervisor = await ClienteComoAsync(Roles.Supervisor, oferta.ModuloId);
+        var jueves = await CupoDelPanelAsync(supervisor, oferta.OfertaId, Jueves, new TimeOnly(9, 0));
+        (await AjustarAsync(supervisor, jueves, new { capacidad = (short)5, cerrado = true, version = jueves.Version })).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await supervisor.PostAsync("/api/admin/bloqueos", new { desde = "2026-11-06", hasta = "2026-11-06", moduloId = oferta.ModuloId, motivo = "Obra" }))
+            .StatusCode.ShouldBe(HttpStatusCode.Created);
+        (await supervisor.Http.PutAsJsonAsync($"/api/admin/ofertas/{oferta.OfertaId}/plantilla", PlantillaLaborable(2, "09:00"), ClienteTiie.Json))
+            .StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        var cupos = (await supervisor.Http.GetFromJsonAsync<List<CupoAdmin>>($"/api/admin/ofertas/{oferta.OfertaId}/cupos", ClienteTiie.Json))!;
+
+        var aMano = cupos.Single(c => c.Fecha == Jueves && c.Hora == new TimeOnly(9, 0));
+        (aMano.MotivoCierre, aMano.CapacidadManual).ShouldBe((MotivoCierre.Personal, true));
+        cupos.Single(c => c.Fecha == Jueves.AddDays(1) && c.Hora == new TimeOnly(9, 0)).MotivoCierre.ShouldBe(MotivoCierre.Bloqueo);
+        cupos.Single(c => c.CupoId == conCita).MotivoCierre.ShouldBe(MotivoCierre.FueraDePlantilla);
+        cupos.Where(c => !c.Cerrado).ShouldAllBe(c => c.MotivoCierre == null && !c.CapacidadManual);
+    }
+
+    [Fact]
+    public async Task RN04_volver_a_la_plantilla_devuelve_la_capacidad_y_reabre_un_cupo_cerrado_a_mano()
+    {
+        FijarReloj(Hoy, new TimeOnly(18, 0));
+        var oferta = await OfertaAsync(diasVentana: 7);
+        await GenerarCuposAsync(oferta.OfertaId);
+        using var supervisor = await ClienteComoAsync(Roles.Supervisor, oferta.ModuloId);
+        var cupo = await CupoDelPanelAsync(supervisor, oferta.OfertaId, Jueves, new TimeOnly(9, 0));
+        var ajustado = await (await AjustarAsync(supervisor, cupo, new { capacidad = (short)5, cerrado = true, version = cupo.Version })).LeerAsync<CupoAdmin>();
+
+        var respuesta = await RestablecerAsync(supervisor, cupo.CupoId, ajustado.Version);
+
+        respuesta.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var restablecido = await respuesta.LeerAsync<CupoAdmin>();
+        (restablecido.Capacidad, restablecido.Cerrado, restablecido.MotivoCierre, restablecido.CapacidadManual).ShouldBe(((short)2, false, (MotivoCierre?)null, false));
+        (await ConDbAsync(db => db.Auditorias.CountAsync(a => a.Accion == "Cupo.Restablecer"))).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task RN07_volver_a_la_plantilla_deja_cerrado_el_cupo_que_cubre_un_bloqueo_y_quitarlo_lo_reabre()
+    {
+        FijarReloj(Hoy, new TimeOnly(18, 0));
+        var oferta = await OfertaAsync(diasVentana: 7);
+        await GenerarCuposAsync(oferta.OfertaId);
+        using var supervisor = await ClienteComoAsync(Roles.Supervisor, oferta.ModuloId);
+        var cupo = await CupoDelPanelAsync(supervisor, oferta.OfertaId, Jueves, new TimeOnly(9, 0));
+        (await AjustarAsync(supervisor, cupo, new { cerrado = true, version = cupo.Version })).StatusCode.ShouldBe(HttpStatusCode.OK);
+        var bloqueo = await (await supervisor.PostAsync("/api/admin/bloqueos",
+            new { desde = "2026-11-05", hasta = "2026-11-05", moduloId = oferta.ModuloId, motivo = "Obra" })).LeerAsync<BloqueoCreado>();
+
+        var restablecido = await (await RestablecerAsync(supervisor, cupo.CupoId, (await CupoDelPanelAsync(supervisor, oferta.OfertaId, Jueves, new TimeOnly(9, 0))).Version))
+            .LeerAsync<CupoAdmin>();
+        (await supervisor.Http.DeleteAsync(new Uri($"/api/admin/bloqueos/{bloqueo.BloqueoId}", UriKind.Relative))).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        (restablecido.Cerrado, restablecido.MotivoCierre).ShouldBe((true, (MotivoCierre?)MotivoCierre.Bloqueo));
+        (await LeerCupoAsync(cupo.CupoId)).Cerrado.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task RN04_volver_a_la_plantilla_deja_cerrado_el_cupo_cuya_hora_ya_no_esta_en_la_plantilla()
+    {
+        FijarReloj(Hoy, new TimeOnly(18, 0));
+        var oferta = await OfertaAsync(diasVentana: 7);
+        await GenerarCuposAsync(oferta.OfertaId);
+        using var supervisor = await ClienteComoAsync(Roles.Supervisor, oferta.ModuloId);
+        var cupo = await CupoDelPanelAsync(supervisor, oferta.OfertaId, Jueves, new TimeOnly(10, 0));
+        (await AjustarAsync(supervisor, cupo, new { cerrado = true, version = cupo.Version })).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await supervisor.Http.PutAsJsonAsync($"/api/admin/ofertas/{oferta.OfertaId}/plantilla", PlantillaLaborable(2, "09:00"), ClienteTiie.Json))
+            .StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        var restablecido = await (await RestablecerAsync(supervisor, cupo.CupoId, (await CupoDelPanelAsync(supervisor, oferta.OfertaId, Jueves, new TimeOnly(10, 0))).Version))
+            .LeerAsync<CupoAdmin>();
+
+        (restablecido.Cerrado, restablecido.MotivoCierre).ShouldBe((true, (MotivoCierre?)MotivoCierre.FueraDePlantilla));
+    }
+
+    [Fact]
+    public async Task RN02_volver_a_la_plantilla_no_deja_la_capacidad_por_debajo_de_los_lugares_ocupados()
+    {
+        FijarReloj(Hoy, new TimeOnly(18, 0));
+        var oferta = await OfertaAsync(diasVentana: 7);
+        await GenerarCuposAsync(oferta.OfertaId);
+        using var supervisor = await ClienteComoAsync(Roles.Supervisor, oferta.ModuloId);
+        var cupo = await CupoDelPanelAsync(supervisor, oferta.OfertaId, Jueves, new TimeOnly(9, 0));
+        (await AjustarAsync(supervisor, cupo, new { capacidad = (short)5, version = cupo.Version })).StatusCode.ShouldBe(HttpStatusCode.OK);
+        await ConDbAsync(db => db.Cupos.Where(c => c.CupoId == cupo.CupoId).ExecuteUpdateAsync(s => s.SetProperty(c => c.Ocupados, (short)3)));
+
+        var restablecido = await (await RestablecerAsync(supervisor, cupo.CupoId, (await CupoDelPanelAsync(supervisor, oferta.OfertaId, Jueves, new TimeOnly(9, 0))).Version))
+            .LeerAsync<CupoAdmin>();
+
+        (restablecido.Capacidad, restablecido.Ocupados, restablecido.CapacidadManual).ShouldBe(((short)3, (short)3, false));
+    }
+
+    [Fact]
+    public async Task Volver_a_la_plantilla_no_cambia_un_cupo_de_un_dia_pasado_pero_si_uno_de_hoy()
+    {
+        FijarReloj(Hoy, new TimeOnly(18, 0));
+        var oferta = await OfertaAsync(diasVentana: 7);
+        await GenerarCuposAsync(oferta.OfertaId);
+        using var supervisor = await ClienteComoAsync(Roles.Supervisor, oferta.ModuloId);
+        var miercoles = await CupoDelPanelAsync(supervisor, oferta.OfertaId, Jueves.AddDays(-1), new TimeOnly(9, 0));
+        var jueves = await CupoDelPanelAsync(supervisor, oferta.OfertaId, Jueves, new TimeOnly(9, 0));
+        (await AjustarAsync(supervisor, miercoles, new { capacidad = (short)5, version = miercoles.Version })).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await AjustarAsync(supervisor, jueves, new { capacidad = (short)5, version = jueves.Version })).StatusCode.ShouldBe(HttpStatusCode.OK);
+        // El miércoles ya pasó: su capacidad cuenta en el reporte de ocupación y no debe cambiar.
+        FijarReloj(Jueves, new TimeOnly(8, 0));
+        using var supervisorDelJueves = await ClienteComoAsync(Roles.Supervisor, oferta.ModuloId);
+
+        var pasado = await RestablecerAsync(supervisorDelJueves, miercoles.CupoId, await LeerVersionAsync(miercoles.CupoId));
+        var deHoy = await RestablecerAsync(supervisorDelJueves, jueves.CupoId, await LeerVersionAsync(jueves.CupoId));
+
+        pasado.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        (await pasado.ProblemaAsync()).GetProperty("errors").GetProperty("fecha")[0].GetString()
+            .ShouldBe("Un cupo de un día pasado ya no se puede devolver a la plantilla.");
+        (await LeerCupoAsync(miercoles.CupoId)).Capacidad.ShouldBe((short)5);
+        deHoy.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await LeerCupoAsync(jueves.CupoId)).Capacidad.ShouldBe((short)2);
+    }
+
+    private Task<string> LeerVersionAsync(int cupoId) =>
+        ConDbAsync(db => db.Cupos.Where(c => c.CupoId == cupoId).Select(c => Convert.ToBase64String(c.RowVersion)).SingleAsync());
+
+    [Fact]
+    public async Task Volver_a_la_plantilla_exige_la_version_vigente_y_solo_lo_hace_el_supervisor_del_modulo()
+    {
+        FijarReloj(Hoy, new TimeOnly(18, 0));
+        var oferta = await OfertaAsync(diasVentana: 7);
+        await GenerarCuposAsync(oferta.OfertaId);
+        using var supervisor = await ClienteComoAsync(Roles.Supervisor, oferta.ModuloId);
+        using var capturista = await ClienteComoAsync(Roles.Capturista, oferta.ModuloId);
+        using var supervisorAjeno = await ClienteComoAsync(Roles.Supervisor, await ModuloAsync("Módulo ajeno"));
+        var cupo = await CupoDelPanelAsync(supervisor, oferta.OfertaId, Jueves, new TimeOnly(9, 0));
+        (await AjustarAsync(supervisor, cupo, new { capacidad = (short)5, version = cupo.Version })).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        (await (await RestablecerAsync(supervisor, cupo.CupoId, null)).CodigoAsync()).ShouldBe(nameof(CodigoError.Validacion));
+        (await (await RestablecerAsync(supervisor, cupo.CupoId, cupo.Version)).CodigoAsync()).ShouldBe(nameof(CodigoError.Conflicto));
+        var vigente = (await CupoDelPanelAsync(supervisor, oferta.OfertaId, Jueves, new TimeOnly(9, 0))).Version;
+        (await RestablecerAsync(capturista, cupo.CupoId, vigente)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        // Un cupo de otro módulo responde 404 para no revelar que existe.
+        (await RestablecerAsync(supervisorAjeno, cupo.CupoId, vigente)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await LeerCupoAsync(cupo.CupoId)).Capacidad.ShouldBe((short)5);
+    }
+
     [Fact]
     public async Task El_personal_solo_ve_bloqueos_generales_y_de_sus_modulos()
     {

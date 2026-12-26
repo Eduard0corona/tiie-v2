@@ -289,7 +289,7 @@ Las listas se filtran a los módulos del usuario; un recurso de otro módulo res
 | POST | `/api/admin/citas/{citaId}/reprogramacion` | Personal + módulo | `{ cupoId, motivo }` | 200 `{ citaId, folio }` |
 | POST | `/api/admin/citas/{citaId}/reenvio` | Personal + módulo | — | 202; encola la confirmación otra vez |
 | GET | `/api/admin/citas/{citaId}/comprobante.pdf` | Personal + módulo | — | PDF |
-| GET | `/api/admin/ofertas/{ofertaId}/cupos` | Personal + módulo | `desde`, `hasta` (admite hoy) | `[{ cupoId, fecha, hora, capacidad, ocupados, cerrado }]` |
+| GET | `/api/admin/ofertas/{ofertaId}/cupos` | Personal + módulo | `desde`, `hasta` (admite hoy) | `[{ cupoId, fecha, hora, capacidad, ocupados, cerrado, motivoCierre, capacidadManual, version }]`; `motivoCierre` es `Personal`, `Bloqueo`, `FueraDePlantilla` o `null` si está abierto |
 
 ### Catálogos
 
@@ -317,6 +317,7 @@ Las listas se filtran a los módulos del usuario; un recurso de otro módulo res
 | GET | `/api/admin/ofertas/{ofertaId}/plantilla` | Personal + módulo | Semana completa |
 | PUT | `/api/admin/ofertas/{ofertaId}/plantilla` | Supervisor + módulo | Reemplaza la semana y regenera cupos |
 | PATCH | `/api/admin/cupos/{cupoId}` | Supervisor + módulo | `{ capacidad?, cerrado?, version }`; `capacidad` no puede quedar por debajo de `ocupados`. El ajuste queda fijo: el generador no revierte la capacidad y quitar un bloqueo no reabre un cupo cerrado aquí |
+| POST | `/api/admin/cupos/{cupoId}/restablecimiento` | Supervisor + módulo | `{ version }`; quita el cierre a mano y la capacidad fija, y devuelve el cupo como en el `GET`. La capacidad vuelve a los turnos de la plantilla, sin bajar de `ocupados`; el cupo sigue cerrado si lo cubre un bloqueo o su hora salió de la plantilla. Solo de hoy en adelante: 422 en `fecha` para un día pasado. 409 `Conflicto` si la versión no es la vigente |
 | GET | `/api/admin/bloqueos` | Personal | `desde`, `hasta`, `moduloId` |
 | POST | `/api/admin/bloqueos` | Administrador (general) o Supervisor + módulo | `{ desde, hasta, moduloId?, ofertaId?, motivo }` |
 | POST | `/api/admin/bloqueos/{bloqueoId}/cancelacion-citas` | Igual que el bloqueo | `{ motivo }`; cancela las citas afectadas que aún no llegan a su hora y avisa con `CierrePorBloqueo` |

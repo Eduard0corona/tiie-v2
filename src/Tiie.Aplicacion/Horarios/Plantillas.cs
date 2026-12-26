@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Tiie.Aplicacion.Bitacora;
 using Tiie.Aplicacion.Catalogos;
@@ -74,14 +75,41 @@ public sealed class PlantillasManejador(
     }
 }
 
-public sealed record CupoAdmin(int CupoId, DateOnly Fecha, TimeOnly Hora, short Capacidad, short Ocupados, bool Cerrado, string Version);
+/// <summary>Por qué está cerrado un cupo, para que el personal sepa qué lo reabre.</summary>
+public enum MotivoCierre
+{
+    /// <summary>Lo cierra un bloqueo; se reabre al quitarlo.</summary>
+    Bloqueo,
+    /// <summary>Lo cerró el personal; solo el personal lo reabre o lo devuelve a la plantilla.</summary>
+    Personal,
+    /// <summary>Su hora salió de la plantilla; se reabre si la hora vuelve.</summary>
+    FueraDePlantilla,
+}
+
+/// <param name="MotivoCierre">Vacío si el cupo está abierto.</param>
+/// <param name="CapacidadManual">El personal fijó la capacidad y la plantilla ya no la cambia.</param>
+public sealed record CupoAdmin(
+    int CupoId, DateOnly Fecha, TimeOnly Hora, short Capacidad, short Ocupados, bool Cerrado, MotivoCierre? MotivoCierre,
+    bool CapacidadManual, string Version);
 
 public sealed record AjusteCupo(short? Capacidad, bool? Cerrado, string? Version);
+
+public sealed record RestablecerCupo(string? Version);
 
 /// <summary>Consulta y ajuste de cupos por el personal (RF-15).</summary>
 public sealed class CuposManejador(
     ITiieDb db, IAutorizacionModulo alcance, Reloj.RelojAgenda reloj, RegistroAuditoria auditoria)
 {
+    /// <summary>Un cierre del personal manda sobre el de la plantilla, y este sobre el de un bloqueo.</summary>
+    private static readonly Expression<Func<Cupo, CupoAdmin>> AAdmin = c => new CupoAdmin(
+        c.CupoId, c.Fecha, c.Hora, c.Capacidad, c.Ocupados, c.Cerrado,
+        !c.Cerrado ? null
+            : c.CierreManual ? MotivoCierre.Personal
+            : c.FueraDePlantilla ? MotivoCierre.FueraDePlantilla
+            : MotivoCierre.Bloqueo,
+        c.CapacidadManual,
+        Versiones.ATexto(c.RowVersion));
+
     /// <summary>Cupos de una oferta; por omisión de hoy al final de la ventana (el personal también ve hoy).</summary>
     public async Task<IReadOnlyList<CupoAdmin>> ListarAsync(int ofertaId, DateOnly? desde, DateOnly? hasta, CancellationToken ct)
     {
@@ -96,7 +124,7 @@ public sealed class CuposManejador(
         return await db.Cupos.AsNoTracking()
             .Where(c => c.OfertaId == ofertaId && c.Fecha >= inicio && c.Fecha <= fin)
             .OrderBy(c => c.Fecha).ThenBy(c => c.Hora)
-            .Select(c => new CupoAdmin(c.CupoId, c.Fecha, c.Hora, c.Capacidad, c.Ocupados, c.Cerrado, Versiones.ATexto(c.RowVersion)))
+            .Select(AAdmin)
             .ToListAsync(ct);
     }
 
@@ -139,9 +167,60 @@ public sealed class CuposManejador(
 
         await auditoria.RegistrarAsync("Cupo.Ajustar", "Cupo", cupoId.ToString(System.Globalization.CultureInfo.InvariantCulture),
             new { capacidad = new { anterior = cupo.Capacidad, nuevo = capacidad }, cerrado = new { anterior = cupo.Cerrado, nuevo = cerrado } }, null, ct);
-        return await db.Cupos.AsNoTracking()
-            .Where(c => c.CupoId == cupoId)
-            .Select(c => new CupoAdmin(c.CupoId, c.Fecha, c.Hora, c.Capacidad, c.Ocupados, c.Cerrado, Versiones.ATexto(c.RowVersion)))
-            .SingleAsync(ct);
+        return await LeerAsync(cupoId, ct);
     }
+
+    /// <summary>
+    /// Quita los ajustes del personal y deja el cupo como lo dejaría la plantilla: la capacidad vuelve a los turnos de
+    /// su hora (nunca por debajo de los ocupados, RN-02) y un cierre a mano se quita, salvo que un bloqueo cubra la
+    /// fecha (RN-07) o la hora ya no esté en la plantilla. Con la versión vigente, igual que el ajuste. Solo de hoy en
+    /// adelante: la capacidad de un día pasado cuenta en el reporte de ocupación y la plantilla tampoco la cambia.
+    /// </summary>
+    public async Task<CupoAdmin> RestablecerAsync(int cupoId, RestablecerCupo solicitud, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(solicitud);
+        var cupo = await db.Cupos.AsNoTracking()
+            .Where(c => c.CupoId == cupoId)
+            .Select(c => new { c.OfertaId, c.Oferta.ModuloId, c.Fecha, c.Hora, c.Capacidad, c.Cerrado })
+            .SingleOrDefaultAsync(ct) ?? throw new NoEncontradoException();
+        alcance.ExigirAcceso(cupo.ModuloId);
+        var version = Versiones.DeTexto(solicitud.Version);
+        if (cupo.Fecha < reloj.HoyLocal())
+            throw Validaciones.Error("fecha", "Un cupo de un día pasado ya no se puede devolver a la plantilla.");
+
+        var dia = cupo.Fecha.DayOfWeek;
+        var turnos = await db.Plantillas.AsNoTracking()
+            .Where(p => p.OfertaId == cupo.OfertaId && p.DiaSemana == dia && p.Hora == cupo.Hora)
+            .Select(p => (short?)p.Turnos)
+            .SingleOrDefaultAsync(ct);
+        // Fuera de la plantilla no hay turnos a los cuales volver: la capacidad se queda como está.
+        var capacidadPlantilla = turnos ?? (short)-1;
+
+        // El bloqueo se consulta en la misma sentencia: borrar un bloqueo no cambia la versión de un cupo cerrado a mano,
+        // así que una lectura previa podría dejarlo cerrado «por bloqueo» sin que ninguno lo cubra.
+        var filas = await db.Cupos
+            .Where(c => c.CupoId == cupoId && c.RowVersion == version)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(c => c.Capacidad, c => !c.CapacidadManual || capacidadPlantilla < 0 ? c.Capacidad
+                    : c.Ocupados > capacidadPlantilla ? c.Ocupados : capacidadPlantilla)
+                .SetProperty(c => c.Cerrado, c => !c.CierreManual ? c.Cerrado
+                    : c.FueraDePlantilla || db.Bloqueos.Any(b => b.Desde <= c.Fecha && b.Hasta >= c.Fecha
+                        && ((b.ModuloId == null && b.OfertaId == null) || b.ModuloId == cupo.ModuloId || b.OfertaId == c.OfertaId)))
+                .SetProperty(c => c.CierreManual, false)
+                .SetProperty(c => c.CapacidadManual, false), ct);
+        if (filas == 0)
+            throw new Dominio.Errores.ReglaNegocioException(Dominio.Errores.CodigoError.Conflicto);
+
+        var restablecido = await LeerAsync(cupoId, ct);
+        await auditoria.RegistrarAsync("Cupo.Restablecer", "Cupo", cupoId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            new
+            {
+                capacidad = new { anterior = cupo.Capacidad, nuevo = restablecido.Capacidad },
+                cerrado = new { anterior = cupo.Cerrado, nuevo = restablecido.Cerrado },
+            }, null, ct);
+        return restablecido;
+    }
+
+    private Task<CupoAdmin> LeerAsync(int cupoId, CancellationToken ct) =>
+        db.Cupos.AsNoTracking().Where(c => c.CupoId == cupoId).Select(AAdmin).SingleAsync(ct);
 }

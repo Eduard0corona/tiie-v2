@@ -2362,6 +2362,56 @@
         }
       }
     },
+    "/api/admin/cupos/{cupoId}/restablecimiento": {
+      "post": {
+        "tags": [
+          "Administración · Horarios"
+        ],
+        "parameters": [
+          {
+            "name": "cupoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestablecerCupo"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CupoAdmin"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error como Problem Details con codigo.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/bloqueos/{bloqueoId}/cancelacion-citas": {
       "post": {
         "tags": [
@@ -3689,6 +3739,8 @@
           "capacidad",
           "ocupados",
           "cerrado",
+          "motivoCierre",
+          "capacidadManual",
           "version"
         ],
         "type": "object",
@@ -3714,6 +3766,19 @@
             "format": "int16"
           },
           "cerrado": {
+            "type": "boolean"
+          },
+          "motivoCierre": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MotivoCierre"
+              }
+            ]
+          },
+          "capacidadManual": {
             "type": "boolean"
           },
           "version": {
@@ -4802,6 +4867,14 @@
           }
         }
       },
+      "MotivoCierre": {
+        "enum": [
+          "Bloqueo",
+          "Personal",
+          "FueraDePlantilla",
+          null
+        ]
+      },
       "MovimientoCita": {
         "required": [
           "fecha",
@@ -5411,6 +5484,20 @@
             "items": {
               "type": "string"
             }
+          }
+        }
+      },
+      "RestablecerCupo": {
+        "required": [
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
