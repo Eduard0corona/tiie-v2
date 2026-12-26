@@ -86,7 +86,7 @@ Reglas:
 
 - **Datos mínimos.** No se piden documentos, domicilio ni datos del tutor en esta versión.
 - **Enmascarado** en pantallas del ciudadano, logs y auditoría: `Enmascarar.Curp("GOMA080515MSLRRNA5")` → `GOMA************A5`; correo → `a***@example.com`; celular → `******4567`.
-- **Logs sin datos personales.** Los logs nunca incluyen cuerpos de petición; una prueba revisa que los mensajes de log de los casos de uso no contengan los valores de una reserva de prueba.
+- **Logs sin datos personales.** Los logs nunca incluyen cuerpos de petición; una prueba revisa que los mensajes de log de los casos de uso no contengan los valores de una reserva de prueba. Un rechazo del proveedor de correo se registra solo con su código: su mensaje puede repetir el destinatario, así que no se guarda ni como excepción interna.
 - **Telemetría sin tokens ni CURP.** Application Insights recibe `/mi-cita/{token}` con el token reemplazado y las cadenas de consulta con los valores ocultos. Los registros HTTP de App Service (`AppServiceHTTPLogs`) no se envían a Log Analytics porque guardan la URL completa.
 - **Cifrado.** En tránsito con TLS 1.2 o superior; en reposo con TDE de Azure SQL y cifrado de Storage.
 - **Acceso del personal** limitado a sus módulos y registrado en auditoría.

@@ -113,7 +113,7 @@ finally
 }
 ```
 
-Los procesos también son idempotentes: si por error corrieran dos veces, el resultado sería el mismo.
+Los procesos también son idempotentes: si por error corrieran dos veces, el resultado sería el mismo. Por eso un proceso que falló, o que quedó a medias porque se cayó la instancia, se reintenta el mismo día: pasados 15 minutos (`EjecutorProcesos.EsperaReintento`) desde su último fin, o desde su inicio si no terminó. Una vez que termina bien, ya no corre otra vez ese día.
 
 ## Bloqueos con citas existentes
 

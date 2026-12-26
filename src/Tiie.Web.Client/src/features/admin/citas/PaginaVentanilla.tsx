@@ -113,6 +113,14 @@ export function PaginaVentanilla() {
         case 'YaTieneCita':
           setAviso({ texto: error.mensaje, curp: normalizarCurp(valores.curp) });
           return;
+        case 'Conflicto':
+          // La clave ya creó una cita con otra CURP (por ejemplo, tras corregirla después de un error de red).
+          setClave(crypto.randomUUID());
+          setAviso({
+            texto:
+              'Esta solicitud ya registró una cita con otra CURP; búscala en Citas antes de seguir. Para registrar con estos datos, vuelve a enviar.',
+          });
+          return;
         case 'Validacion':
           setAviso(
             copiarErroresAlFormulario(error, setError, CAMPOS_VENTANILLA) ? null : { texto: error.mensaje },

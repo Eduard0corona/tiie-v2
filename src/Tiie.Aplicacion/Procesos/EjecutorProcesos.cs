@@ -28,7 +28,13 @@ public interface IProcesoDiario
 /// </summary>
 public sealed class EjecutorProcesos(ITiieDb db, TimeProvider tiempo, Metricas metricas, ILogger<EjecutorProcesos> logger)
 {
-    /// <param name="yaCorrioDesde">Si la última ejecución empezó en este instante o después, no se repite.</param>
+    /// <summary>Tiempo antes de reintentar, el mismo día, un proceso que falló o que quedó a medias.</summary>
+    public static readonly TimeSpan EsperaReintento = TimeSpan.FromMinutes(15);
+
+    /// <param name="yaCorrioDesde">
+    /// Si la última ejecución empezó en este instante o después, no se repite, salvo que haya fallado o quedado a
+    /// medias: entonces se reintenta pasada <see cref="EsperaReintento"/>.
+    /// </param>
     /// <returns><see langword="true"/> si esta instancia ejecutó el proceso.</returns>
     public async Task<bool> EjecutarAsync(IProcesoDiario proceso, DateTimeOffset? yaCorrioDesde, CancellationToken ct)
     {
@@ -45,9 +51,12 @@ public sealed class EjecutorProcesos(ITiieDb db, TimeProvider tiempo, Metricas m
             if (!adquirido)
                 return false;                                   // otra instancia lo está ejecutando
 
-            var ultimoInicio = await db.EjecucionesProceso.AsNoTracking()
-                .Where(e => e.Nombre == proceso.Nombre).Select(e => e.UltimoInicio).SingleOrDefaultAsync(ct);
-            if (yaCorrioDesde is { } limite && ultimoInicio >= limite)
+            var ultima = await db.EjecucionesProceso.AsNoTracking()
+                .Where(e => e.Nombre == proceso.Nombre)
+                .Select(e => new { e.UltimoInicio, e.UltimoFin, e.UltimoResultado })
+                .SingleOrDefaultAsync(ct);
+            if (yaCorrioDesde is { } limite && ultima is { UltimoInicio: { } inicio } && inicio >= limite
+                && !Reintentable(inicio, ultima.UltimoFin, ultima.UltimoResultado))
                 return false;
 
             await MarcarInicioAsync(proceso.Nombre, ct);
@@ -84,6 +93,14 @@ public sealed class EjecutorProcesos(ITiieDb db, TimeProvider tiempo, Metricas m
             await db.Database.CloseConnectionAsync();
         }
     }
+
+    /// <summary>
+    /// Ya corrió hoy, pero falló o quedó a medias (la instancia se cayó: sin fin ni resultado; con el candado tomado
+    /// aquí, nadie más lo está ejecutando). Se reintenta pasada la espera, para no repetir cada minuto una falla
+    /// que no se corrige sola. Los procesos son idempotentes (docs/10).
+    /// </summary>
+    private bool Reintentable(DateTimeOffset ultimoInicio, DateTimeOffset? ultimoFin, string? ultimoResultado) =>
+        ultimoResultado != EjecucionProceso.Correcto && tiempo.GetUtcNow() >= (ultimoFin ?? ultimoInicio) + EsperaReintento;
 
     private async Task MarcarInicioAsync(string nombre, CancellationToken ct)
     {

@@ -137,6 +137,31 @@ describe('Asistente de reserva', () => {
     expect(recibidas[1]?.idempotencia).toBe(recibidas[0]?.idempotencia);
   });
 
+  it('con Conflicto avisa que la solicitud ya se usó y reintenta con una clave nueva y otro captcha', async () => {
+    const recibidas: Solicitud[] = [];
+    servidor.use(
+      publico.crearCita((s) => {
+        recibidas.push(s);
+        return recibidas.length === 1 ? problema(409, 'Conflicto') : citaReservada;
+      }),
+      publico.miCita(() => detalleMiCita()),
+    );
+    const { usuario } = renderizarRuta('/agendar');
+
+    await llegarADatos(usuario);
+    await llenarDatos(usuario);
+    await usuario.click(screen.getByRole('button', { name: 'Agendar cita' }));
+    expect(await screen.findByText(/Esta solicitud ya registró una cita con otra CURP/)).toBeInTheDocument();
+    expect(captchaSimulado.reinicios).toBe(1);
+
+    await usuario.click(screen.getByRole('button', { name: 'Simular captcha' }));
+    await usuario.click(screen.getByRole('button', { name: 'Agendar cita' }));
+    expect(await screen.findByText('Tu cita quedó agendada')).toBeInTheDocument();
+    expect(recibidas).toHaveLength(2);
+    expect(recibidas[1]?.idempotencia).toMatch(/^[0-9a-f-]{36}$/);
+    expect(recibidas[1]?.idempotencia).not.toBe(recibidas[0]?.idempotencia);
+  });
+
   it('valida el formato antes de enviar y marca los errores de la API por campo', async () => {
     servidor.use(
       publico.crearCita(() =>

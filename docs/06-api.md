@@ -12,7 +12,7 @@ La API es JSON sobre HTTPS, del mismo origen que la SPA. Tiene tres grupos con d
 | Instantes | ISO 8601 en UTC: `"2026-11-03T17:04:11Z"` |
 | Paginación | `?pagina=1&tamano=50` (máximo 200). Respuesta `{ "elementos": [], "total": 0, "pagina": 1, "tamano": 50 }` |
 | Protección CSRF | Todo `POST`, `PUT`, `PATCH` y `DELETE` envía `X-Tiie-Csrf: 1`; sin ella, 400 ([07](07-autenticacion-y-autorizacion.md#protección-csrf)) |
-| Idempotencia | `POST /api/publico/citas` y `POST /api/admin/citas` exigen `Idempotency-Key` (GUID). Repetirla devuelve la misma cita |
+| Idempotencia | `POST /api/publico/citas` y `POST /api/admin/citas` exigen `Idempotency-Key` (GUID). Repetirla con la misma CURP devuelve la misma cita; con otra CURP, 409 `Conflicto` sin datos de la cita ni cookie `tiie_cita` |
 | Concurrencia | Los recursos editables incluyen `version` (texto Base64 de `RowVersion`). `PUT` y `PATCH` la exigen; si cambió, 409 `Conflicto` |
 | Versionado | Sin versión en la ruta: la SPA y la API se publican juntas. Un cambio incompatible se hace en un solo despliegue |
 | Tipos en TypeScript | Se generan con `npm run api:tipos`; no se escriben a mano |
@@ -56,7 +56,7 @@ El documento OpenAPI declara este formato como el esquema `ProblemaApi` (con `co
 | 404 | `NoEncontrado` | El recurso no existe o no es visible para quien pregunta |
 | 409 | `SinCupo` | El cupo se llenó |
 | 409 | `YaTieneCita` | La CURP ya tiene una cita Agendada (RN-01) |
-| 409 | `Conflicto` | `version` desactualizada, o se intenta borrar algo con historia |
+| 409 | `Conflicto` | `version` desactualizada, se intenta borrar algo con historia, o la `Idempotency-Key` ya registró la cita de otra CURP |
 | 422 | `Validacion` | Campos inválidos; ver `errors` |
 | 422 | `CaptchaInvalido` | El captcha no pasó |
 | 422 | `FueraDeVentana` | La fecha está fuera de la ventana (RN-03, RN-18) |
