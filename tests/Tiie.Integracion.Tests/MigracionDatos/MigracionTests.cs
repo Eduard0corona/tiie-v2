@@ -244,6 +244,46 @@ public sealed class MigracionTests(FabricaTiie fabrica) : PruebaIntegracion(fabr
     }
 
     [Fact]
+    public async Task Un_modulo_con_Estatus_vacio_que_operacion_activa_en_el_panel_no_detiene_la_conciliacion()
+    {
+        await CrearOrigenAsync();
+        await EjecutarAsync(Origen, """
+            SET IDENTITY_INSERT dbo.Modulo ON;
+            INSERT dbo.Modulo (ModuloId, EntidadId, MunicipioId, Nombre, HorarioAtencion, Calle, NumExt, NumInt, Colonia, CodigoPostal, Poblacion, Telefono, Email, Estatus)
+            VALUES (4, 25, 6, 'Culiacán Norte', NULL, 'Av. Patria', '5', NULL, 'Norte', '80100', 'Culiacán', NULL, NULL, NULL);
+            SET IDENTITY_INSERT dbo.Modulo OFF;
+            """);
+        (await MigrarAsync()).Item1.ShouldBe(0);
+
+        // modulos.csv pide activarlo en el panel si estaba en servicio.
+        await ConDbAsync(db => db.Modulos.Where(m => m.IdAnterior == 4).ExecuteUpdateAsync(s => s.SetProperty(m => m.Activo, true)));
+        var (codigo, detalle) = await ConciliarAsync();
+
+        codigo.ShouldBe(0, detalle);
+        detalle.ShouldNotContain("DIFERENCIA");
+        detalle.ShouldContain("Módulos inactivos en el plan activados en el panel: origen 1, esperado 1, destino 1");
+    }
+
+    [Fact]
+    public async Task Repetir_la_migracion_despues_de_renombrar_un_tipo_en_el_panel_no_lo_vuelve_a_crear()
+    {
+        await CrearOrigenAsync();
+        (await MigrarAsync()).Item1.ShouldBe(0);
+        var tipos = await ConDbAsync(db => db.TiposTramite.CountAsync());
+
+        // tramites.csv pide ponerle nombre en el panel al trámite 40, que no lo tenía en 2016.
+        await ConDbAsync(db => db.TiposTramite.Where(t => t.Nombre == "Trámite sin nombre 40")
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.Nombre, "Duplicado de constancia")));
+        var (codigo, salida) = await MigrarAsync();
+
+        codigo.ShouldBe(0, salida);
+        (await ConDbAsync(db => db.TiposTramite.CountAsync())).ShouldBe(tipos);
+        (await ConDbAsync(db => db.TiposTramite.AnyAsync(t => t.Nombre == "Trámite sin nombre 40"))).ShouldBeFalse();
+        (await ConDbAsync(db => db.Ofertas.Where(o => o.IdAnterior == 40).Select(o => o.TipoTramite.Nombre).SingleAsync()))
+            .ShouldBe("Duplicado de constancia");
+    }
+
+    [Fact]
     public async Task Sin_llaves_compartidas_ni_mapa_de_roles_completo_no_escribe_nada()
     {
         await CrearOrigenAsync();

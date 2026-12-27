@@ -142,12 +142,27 @@ public sealed class EscritorDestino(
     private async Task<(Dictionary<string, int>, int)> TiposAsync(PlanMigracion plan, CancellationToken ct)
     {
         // Se comparan por nombre normalizado: un tipo creado o renombrado en el panel con otros acentos es el mismo.
-        var existentes = (await db.TiposTramite.ToListAsync(ct))
+        var todos = await db.TiposTramite.ToListAsync(ct);
+        var existentes = todos
             .GroupBy(t => Normalizacion.ClaveNombre(t.Nombre))
             .ToDictionary(g => g.Key, g => g.First());
+        // Un tipo que operación renombró en el panel después de un ensayo (por ejemplo, uno sin nombre en 2016) ya no
+        // coincide por nombre: lo reconoce la oferta ya migrada que lo usa, y no se crea otro.
+        var porId = todos.ToDictionary(t => t.TipoTramiteId);
+        var tipoDeOferta = await db.Ofertas.Where(o => o.IdAnterior != null)
+            .ToDictionaryAsync(o => o.IdAnterior!.Value, o => o.TipoTramiteId, ct);
         var creados = 0;
         foreach (var p in plan.Tipos.Where(p => !existentes.ContainsKey(p.Clave)))
         {
+            var migrado = plan.Ofertas.Where(o => o.ClaveTipo == p.Clave)
+                .Select(o => tipoDeOferta.TryGetValue(o.IdAnterior, out var id) ? porId[id] : null)
+                .FirstOrDefault(t => t is not null);
+            if (migrado is not null)
+            {
+                existentes[p.Clave] = migrado;
+                continue;
+            }
+
             var tipo = new TipoTramite { Nombre = p.Nombre, Descripcion = p.Descripcion, Costo = p.Costo, Notas = p.Notas };
             // Un solo requisito sin nivel escolar: operación lo reestructura por nivel en el panel (tipos-tramite.csv).
             if (p.Requisito is not null)

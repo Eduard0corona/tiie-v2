@@ -1,6 +1,7 @@
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Tiie.Aplicacion.Comun;
+using Tiie.Aplicacion.Horarios;
 using Tiie.Aplicacion.Puertos;
 using Tiie.Aplicacion.Reloj;
 using Tiie.Dominio.Catalogos;
@@ -45,7 +46,7 @@ public sealed class DatosModuloValidador : AbstractValidator<DatosModulo>
 
 /// <summary>Módulos (RF-12). Solo el administrador los crea y edita; el resto ve los suyos.</summary>
 public sealed class ModulosManejador(
-    ITiieDb db, IAutorizacionModulo alcance, RelojAgenda reloj, IValidator<DatosModulo> validador)
+    ITiieDb db, IAutorizacionModulo alcance, RelojAgenda reloj, GeneradorCupos generador, IValidator<DatosModulo> validador)
 {
     public async Task<IReadOnlyList<ModuloResumen>> ListarAsync(bool? activo, CancellationToken ct) =>
         await db.Modulos.AsNoTracking()
@@ -98,8 +99,12 @@ public sealed class ModulosManejador(
     public async Task<ResultadoActivacionModulo> CambiarActivoAsync(int moduloId, bool activo, CancellationToken ct)
     {
         var modulo = await db.Modulos.SingleOrDefaultAsync(m => m.ModuloId == moduloId, ct) ?? throw new NoEncontradoException();
+        var seActiva = activo && !modulo.Activo;
         modulo.Activo = activo;
         await db.SaveChangesAsync(ct);
+        // Mientras estuvo inactivo el proceso diario no generó sus cupos: sin esto, aparecería sin horas hasta mañana.
+        if (seActiva)
+            await generador.GenerarOfertasAsync(o => o.ModuloId == moduloId, ct);
         var hoy = reloj.HoyLocal();
         var futuras = await db.Citas.CountAsync(c =>
             c.Cupo.Oferta.ModuloId == moduloId && c.Estado == EstadoCita.Agendada && c.Cupo.Fecha >= hoy, ct);

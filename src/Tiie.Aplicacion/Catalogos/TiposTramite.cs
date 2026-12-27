@@ -1,6 +1,7 @@
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Tiie.Aplicacion.Comun;
+using Tiie.Aplicacion.Horarios;
 using Tiie.Aplicacion.Puertos;
 using Tiie.Dominio.Catalogos;
 using Tiie.Dominio.Errores;
@@ -36,7 +37,7 @@ public sealed class DatosTipoTramiteValidador : AbstractValidator<DatosTipoTrami
 }
 
 /// <summary>Tipos de trámite y requisitos por nivel escolar (RF-13). Los requisitos son texto sin límite práctico.</summary>
-public sealed class TiposTramiteManejador(ITiieDb db, IValidator<DatosTipoTramite> validador)
+public sealed class TiposTramiteManejador(ITiieDb db, GeneradorCupos generador, IValidator<DatosTipoTramite> validador)
 {
     private const string IndiceNombre = "UX_TipoTramite_Nombre";
 
@@ -73,6 +74,7 @@ public sealed class TiposTramiteManejador(ITiieDb db, IValidator<DatosTipoTramit
         var version = Versiones.DeTexto(datos.Version);
         var tipo = await db.TiposTramite.Include(t => t.Requisitos).SingleOrDefaultAsync(t => t.TipoTramiteId == tipoTramiteId, ct)
             ?? throw new NoEncontradoException();
+        var seActiva = datos.Activo && !tipo.Activo;
         db.Entry(tipo).Property(t => t.RowVersion).OriginalValue = version;
         // Aunque solo cambien los requisitos, la fila cambia de versión para detectar ediciones simultáneas.
         db.Entry(tipo).State = EntityState.Modified;
@@ -81,6 +83,9 @@ public sealed class TiposTramiteManejador(ITiieDb db, IValidator<DatosTipoTramit
         tipo.Requisitos.Clear();
         Aplicar(tipo, datos);
         await GuardarAsync(ct);
+        // Igual que al activar un módulo: sus ofertas no esperan al proceso diario para tener cupos.
+        if (seActiva)
+            await generador.GenerarOfertasAsync(o => o.TipoTramiteId == tipoTramiteId, ct);
         return await ObtenerAsync(tipoTramiteId, ct);
     }
 

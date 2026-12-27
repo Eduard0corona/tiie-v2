@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Tiie.Aplicacion.Puertos;
@@ -55,6 +56,24 @@ public sealed class GeneradorCupos(ITiieDb db, RelojAgenda reloj, ILogger<Genera
         }
         if (fallidas.Count > 0)
             throw new GeneracionIncompletaException(fallidas, total);
+        return total;
+    }
+
+    /// <summary>
+    /// Las ofertas activas que cumplen <paramref name="cuales"/>, por ejemplo las de un módulo o un tipo de trámite que se
+    /// acaba de activar: sin esto, sus cupos esperarían al proceso diario. Un error se propaga, como al guardar una oferta.
+    /// </summary>
+    public async Task<ResumenGeneracion> GenerarOfertasAsync(Expression<Func<Oferta, bool>> cuales, CancellationToken ct)
+    {
+        var ofertas = await db.Ofertas.AsNoTracking()
+            .Where(cuales)
+            .Where(o => o.Activo && o.Modulo.Activo && o.TipoTramite.Activo)
+            .OrderBy(o => o.OfertaId)
+            .Select(o => o.OfertaId)
+            .ToListAsync(ct);
+        var total = ResumenGeneracion.Vacio;
+        foreach (var ofertaId in ofertas)
+            total = total.Mas(await GenerarAsync(ofertaId, ct));
         return total;
     }
 

@@ -25,11 +25,23 @@ public sealed class Conciliador(TiieDbContext db)
         ArgumentNullException.ThrowIfNull(plan);
         var v = new List<Verificacion>();
 
+        // En el destino solo cuentan los que el plan migra activos. Uno que el plan migra inactivo (Estatus 0 o vacío) y
+        // operación activó en el panel, como pide modulos.csv, se informa aparte y no es diferencia.
+        var activosEnPlan = plan.Modulos.Where(m => m.Activo).Select(m => m.IdAnterior).ToList();
+        var inactivosEnPlan = plan.Modulos.Where(m => !m.Activo).Select(m => m.IdAnterior).ToList();
         v.Add(new("Módulos activos",
             origen.Modulos.Count(m => m.Activo == true),
-            plan.Modulos.Count(m => m.Activo),
-            await db.Modulos.CountAsync(m => m.IdAnterior != null && m.Activo, ct),
+            activosEnPlan.Count,
+            await db.Modulos.CountAsync(m => m.IdAnterior != null && activosEnPlan.Contains(m.IdAnterior.Value) && m.Activo, ct),
             "Módulos con municipio inexistente (modulos.csv)"));
+
+        var activadosEnPanel = await db.Modulos.CountAsync(
+            m => m.IdAnterior != null && inactivosEnPlan.Contains(m.IdAnterior.Value) && m.Activo, ct);
+        v.Add(new("Módulos inactivos en el plan activados en el panel",
+            inactivosEnPlan.Count,
+            activadosEnPanel,
+            activadosEnPanel,
+            "Informativa: inactivos o con Estatus vacío en 2016 (modulos.csv); confirma que de verdad están en servicio"));
 
         v.Add(new("Ofertas",
             plan.Ofertas.Sum(o => o.Tramites.Count),

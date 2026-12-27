@@ -300,11 +300,11 @@ Las listas se filtran a los módulos del usuario; un recurso de otro módulo res
 | POST | `/api/admin/modulos` | Administrador | Datos del módulo; 201 |
 | GET | `/api/admin/modulos/{moduloId}` | Personal + módulo | Incluye `version` |
 | PUT | `/api/admin/modulos/{moduloId}` | Administrador | Exige `version` |
-| POST | `/api/admin/modulos/{moduloId}/activacion` | Administrador | `{ activo }`; responde `{ citasFuturas }` para decidir qué hacer con ellas |
+| POST | `/api/admin/modulos/{moduloId}/activacion` | Administrador | `{ activo }`; responde `{ citasFuturas }` para decidir qué hacer con ellas. Al activar, genera los cupos de sus ofertas |
 | GET | `/api/admin/tipos-tramite` | Personal | |
 | POST | `/api/admin/tipos-tramite` | Administrador | `{ nombre, descripcion, costo, notas, requisitos: [{ nivelEscolarId, texto }] }` |
 | GET | `/api/admin/tipos-tramite/{tipoTramiteId}` | Personal | Incluye `version` |
-| PUT | `/api/admin/tipos-tramite/{tipoTramiteId}` | Administrador | Reemplaza la lista de requisitos completa; exige `version` |
+| PUT | `/api/admin/tipos-tramite/{tipoTramiteId}` | Administrador | Reemplaza la lista de requisitos completa; exige `version`. Si lo activa, genera los cupos de sus ofertas |
 | GET | `/api/admin/ofertas` | Personal | Parámetro `moduloId` |
 | GET | `/api/admin/ofertas/{ofertaId}` | Personal + módulo | Incluye `version` |
 | POST | `/api/admin/ofertas` | Supervisor + módulo | `{ moduloId, tipoTramiteId, diasVentana, notasSede }` |

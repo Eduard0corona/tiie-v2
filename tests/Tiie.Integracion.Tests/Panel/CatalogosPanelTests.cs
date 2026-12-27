@@ -76,6 +76,44 @@ public sealed class CatalogosPanelTests(FabricaTiie fabrica) : PruebaIntegracion
     }
 
     [Fact]
+    public async Task RN04_activar_un_modulo_genera_los_cupos_de_sus_ofertas_sin_esperar_al_proceso_diario()
+    {
+        // Lunes 2 de noviembre; la ventana de 7 días va del martes 3 al lunes 9: cinco días hábiles con 9:00 y 10:00.
+        FijarReloj(Hoy, new TimeOnly(18, 0));
+        var oferta = await OfertaAsync(diasVentana: 7);
+        await ConDbAsync(db => db.Modulos.Where(m => m.ModuloId == oferta.ModuloId).ExecuteUpdateAsync(s => s.SetProperty(m => m.Activo, false)));
+        using var admin = await ClienteComoAsync(Roles.Administrador);
+
+        var resultado = await (await admin.PostAsync($"/api/admin/modulos/{oferta.ModuloId}/activacion", new { activo = true }))
+            .LeerAsync<ResultadoActivacionModulo>();
+
+        resultado.Activo.ShouldBeTrue();
+        (await ConDbAsync(db => db.Cupos.CountAsync(c => c.OfertaId == oferta.OfertaId))).ShouldBe(10);
+    }
+
+    [Fact]
+    public async Task RN04_activar_un_tipo_de_tramite_genera_los_cupos_de_sus_ofertas()
+    {
+        FijarReloj(Hoy, new TimeOnly(18, 0));
+        var oferta = await OfertaAsync(diasVentana: 7, tramite: "Duplicado");
+        await ConDbAsync(db => db.TiposTramite.Where(t => t.TipoTramiteId == oferta.TipoTramiteId)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.Activo, false)));
+        using var admin = await ClienteComoAsync(Roles.Administrador);
+        var tipo = (await admin.Http.GetFromJsonAsync<TipoTramiteDetalle>($"/api/admin/tipos-tramite/{oferta.TipoTramiteId}", ClienteTiie.Json))!;
+
+        var editado = await (await admin.Http.PutAsJsonAsync($"/api/admin/tipos-tramite/{oferta.TipoTramiteId}", new
+        {
+            nombre = tipo.Nombre,
+            requisitos = new object[] { new { nivelEscolarId = (byte?)null, texto = "CURP impresa." } },
+            activo = true,
+            version = tipo.Version,
+        }, ClienteTiie.Json)).LeerAsync<TipoTramiteDetalle>();
+
+        editado.Activo.ShouldBeTrue();
+        (await ConDbAsync(db => db.Cupos.CountAsync(c => c.OfertaId == oferta.OfertaId))).ShouldBe(10);
+    }
+
+    [Fact]
     public async Task Personal_del_modulo_A_solo_ve_sus_modulos_y_recibe_404_con_los_del_modulo_B()
     {
         var a = await ModuloAsync("Módulo A");
