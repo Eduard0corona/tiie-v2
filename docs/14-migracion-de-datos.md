@@ -35,7 +35,7 @@ dotnet run --project tools/Tiie.Migracion -- avisar --destino "<cadena v2>"
 - `--mapa-roles` es obligatorio: la herramienta no adivina qué significa cada valor de `Usuario.Tipo`.
 - `--fecha-corte` es el día del corte; las citas con `FechaCita` igual o posterior se migran como vigentes.
 - Los reportes quedan en `artifacts/migracion/<fecha>/`. Contienen datos personales: se generan solo en un equipo autorizado y se borran después del corte.
-- Los catálogos que ya existen en la versión 2 no se sobrescriben: operación pudo corregirlos en el panel después de un ensayo. Las plantillas solo se reescriben con `--reemplazar-plantillas`; los totales históricos se reemplazan en cada corrida.
+- Los catálogos que ya existen en la versión 2 no se sobrescriben: operación pudo corregirlos en el panel después de un ensayo. Un tipo de trámite renombrado en el panel (por ejemplo, uno que no tenía nombre en 2016) se reconoce por la oferta ya migrada que lo usa y no se vuelve a crear. Las plantillas solo se reescriben con `--reemplazar-plantillas`; los totales históricos se reemplazan en cada corrida.
 - Los tokens de las citas migradas se protegen con las llaves de Data Protection del sitio (`DataProtection__BlobUri` y `DataProtection__KeyUri` en el entorno de quien migra). Sin ellas, `migrar` no corre salvo con `--llaves-locales`, que solo sirve para un destino local.
 - Al terminar, `migrar` genera los cupos de la ventana a partir de las plantillas, igual que el proceso diario.
 
@@ -100,7 +100,8 @@ Después del corte, un administrador envía a cada usuario la invitación de act
 
 | Verificación | Esperado |
 | --- | --- |
-| Módulos activos | Igual que en el origen |
+| Módulos activos | Los que el plan migra activos y siguen activos |
+| Módulos inactivos en el plan activados en el panel | Informativa: los que operación activó después de revisar `modulos.csv`; no son diferencia |
 | Ofertas | Trámites con módulo válido |
 | Horas de plantilla de lunes a viernes por oferta | Horarios activos del trámite |
 | Citas futuras migradas | Citas futuras del origen menos las excepciones aprobadas |

@@ -191,7 +191,7 @@ Libres y capacidad se suman solo sobre cupos abiertos. Se calcula con una sola c
 
 ## Generación de cupos
 
-Corre a las 00:15 locales y también bajo demanda cuando cambia una plantilla, una oferta o un bloqueo. Para cada oferta activa y cada fecha entre mañana y hoy + `DiasVentana`:
+Corre a las 00:15 locales y también bajo demanda cuando cambia una plantilla, una oferta o un bloqueo, y cuando se activa un módulo o un tipo de trámite: mientras estuvieron inactivos, el proceso diario no generó los cupos de sus ofertas. Para cada oferta activa y cada fecha entre mañana y hoy + `DiasVentana`:
 
 1. Toma las filas de la plantilla del día de la semana de esa fecha.
 2. Por cada hora de la plantilla sin cupo: crea el cupo con `Capacidad = Turnos`, cerrado si un bloqueo cubre la fecha.
