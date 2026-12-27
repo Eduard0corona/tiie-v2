@@ -26,7 +26,7 @@ public sealed class Conciliador(TiieDbContext db)
         var v = new List<Verificacion>();
 
         v.Add(new("Módulos activos",
-            origen.Modulos.Count(m => m.Activo),
+            origen.Modulos.Count(m => m.Activo == true),
             plan.Modulos.Count(m => m.Activo),
             await db.Modulos.CountAsync(m => m.IdAnterior != null && m.Activo, ct),
             "Módulos con municipio inexistente (modulos.csv)"));
@@ -53,6 +53,12 @@ public sealed class Conciliador(TiieDbContext db)
             plan.CitasAMigrar,
             await migradas.CountAsync(ct),
             "Excepciones y CURP repetidas sin decisión o descartadas (excepciones.csv, duplicados-curp.csv)"));
+
+        // Informativa: sin fecha no se sabe si eran futuras, así que no entran en la verificación anterior.
+        v.Add(new("Citas vigentes sin fecha",
+            origen.CitasSinFecha.Count,
+            0, 0,
+            "No tienen fecha en HorarioCita y no se migran (excepciones.csv)"));
 
         var cuposFuturos = db.Cupos.Where(c => c.Fecha >= corte);
         v.Add(new("Suma de Ocupados en cupos futuros",

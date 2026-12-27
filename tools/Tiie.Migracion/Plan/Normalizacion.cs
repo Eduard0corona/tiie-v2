@@ -31,7 +31,9 @@ public static partial class Normalizacion
     /// Texto plano para la versión 2, que muestra los saltos de línea tal cual, o vacío si no tiene contenido.
     /// En 2016 los requisitos y las notas se guardaban en HTML: cada párrafo, título o salto de línea queda en su
     /// propia línea, cada elemento de lista empieza con «- » y una línea en blanco separa una lista del texto que sigue.
-    /// Un texto sin etiquetas conserva sus líneas y solo se limpian los espacios.
+    /// Los comentarios y los bloques <c>style</c> y <c>script</c> (lo que deja pegar desde Word o desde una página)
+    /// se quitan completos. Un texto sin etiquetas conserva sus líneas y solo se limpian los espacios. En ambos casos
+    /// las entidades (<c>&amp;aacute;</c>, <c>&amp;nbsp;</c>) se decodifican.
     /// </summary>
     public static string? TextoDeHtml(string? texto)
     {
@@ -41,12 +43,14 @@ public static partial class Normalizacion
         if (Etiqueta().IsMatch(texto))
         {
             // En HTML los saltos y la sangría del código no se ven: solo las etiquetas de bloque cortan la línea.
-            conLineas = Espacios().Replace(texto, " ");
+            conLineas = BloqueSinTexto().Replace(texto, "");
+            conLineas = Espacios().Replace(conLineas, " ");
             conLineas = InicioElementoLista().Replace(conLineas, "\n- ");
             conLineas = FinDeLista().Replace(conLineas, $"\n{MarcaFinDeLista}\n");
             conLineas = LimiteDeBloque().Replace(conLineas, "\n");
-            conLineas = WebUtility.HtmlDecode(Etiqueta().Replace(conLineas, ""));
+            conLineas = Etiqueta().Replace(conLineas, "");
         }
+        conLineas = WebUtility.HtmlDecode(conLineas);
 
         var lineas = new List<string>();
         var trasLista = false;
@@ -114,6 +118,10 @@ public static partial class Normalizacion
 
     [GeneratedRegex(@"<[a-zA-Z/!][^>]*>")]
     private static partial Regex Etiqueta();
+
+    // Comentarios (incluidos los condicionales de Office con su XML) y bloques cuyo contenido no es texto visible.
+    [GeneratedRegex(@"<!--.*?-->|<(style|script)\b[^>]*>.*?</\1\s*>", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
+    private static partial Regex BloqueSinTexto();
 
     [GeneratedRegex(@"<li\b[^>]*>", RegexOptions.IgnoreCase)]
     private static partial Regex InicioElementoLista();

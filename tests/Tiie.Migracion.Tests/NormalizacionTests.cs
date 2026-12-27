@@ -54,6 +54,23 @@ public sealed class NormalizacionTests
     public void Un_texto_sin_etiquetas_conserva_sus_lineas_y_solo_limpia_espacios() =>
         Normalizacion.TextoDeHtml("Acta de nacimiento\r\n\r\n   CURP   impresa  \r\nSi a < b, igual").ShouldBe("Acta de nacimiento\nCURP impresa\nSi a < b, igual");
 
+    [Fact]
+    public void El_texto_pegado_de_Word_no_deja_estilos_scripts_ni_comentarios() =>
+        Normalizacion.TextoDeHtml("""
+            <!--[if gte mso 9]><xml><w:WordDocument><w:View>Normal</w:View></w:WordDocument></xml><![endif]-->
+            <STYLE type="text/css">
+            p.MsoNormal { margin: 0cm; }
+            </STYLE>
+            <script>alert(1)</script>
+            <p class="MsoNormal">Llega 10 minutos antes.</p>
+            <!-- comentario
+            de varias líneas -->
+            """).ShouldBe("Llega 10 minutos antes.");
+
+    [Fact]
+    public void Las_entidades_se_decodifican_aunque_el_texto_no_tenga_etiquetas() =>
+        Normalizacion.TextoDeHtml("Acta de nacimiento&nbsp;original\nCURP de la secci&oacute;n &amp; INE").ShouldBe("Acta de nacimiento original\nCURP de la sección & INE");
+
     [Theory]
     [InlineData(null)]
     [InlineData("   ")]

@@ -73,7 +73,9 @@ public sealed class MigracionTests(FabricaTiie fabrica) : PruebaIntegracion(fabr
                 (11, 2, 'EXPEDICION DE TIIE', 'Primera vez', 150, NULL, 'Acta de nacimiento', 1),
                 (13, 1, 'Expedicion de TIIE', 'Primera vez', 150, NULL, 'Acta de nacimiento', 1),
                 (21, 2, 'Reposición de TIIE', 'Extravío', 100, NULL, 'Denuncia', 1),
-                (30, 3, 'Expedición de TIIE', NULL, NULL, NULL, NULL, 1);
+                (30, 3, 'Expedición de TIIE', NULL, NULL, NULL, NULL, 1),
+                (40, 1, NULL, NULL, NULL, NULL, NULL, 1),
+                (41, 1, 'Duplicado de TIIE', 'Por daño', 80, NULL, NULL, NULL);
             SET IDENTITY_INSERT dbo.Tramite OFF;
 
             SET IDENTITY_INSERT dbo.Horario ON;
@@ -99,17 +101,19 @@ public sealed class MigracionTests(FabricaTiie fabrica) : PruebaIntegracion(fabr
                 {FilaCita(11, "A-11", Curp(11), "Juan", "Ríos", "a11@example.com", "VIGENTE")},
                 {FilaCita(12, null, Curp(12), "Luz", "Ibarra", "a12@example.com", "VIGENTE")},
                 {FilaCita(13, "A-13", Curp(13), "Mia", "Ochoa", "a13@example.com", "VIGENTE")},
+                {FilaCita(14, "A-14", Curp(14), "Nora", "Pinto", "a14@example.com", "VIGENTE")},
                 {FilaCita(20, "P-20", Curp(20), "Kim", "Lara", "", "ATENDIDA")},
                 {FilaCita(21, "P-21", Curp(21), "Leo", "Mar", "", "ATENDIDA")},
                 {FilaCita(22, "P-22", Curp(22), "Max", "Nur", "", "CANCELADA")},
                 {FilaCita(23, "P-23", Curp(23), "Noa", "Oro", "", "ATENDIDA")};
             SET IDENTITY_INSERT dbo.Cita OFF;
 
-            -- La cita 13 no tiene fila en HorarioCita: sin fecha, no se lee. El horario 999 no existe.
+            -- La cita 13 no tiene fila en HorarioCita y la 14 tiene dos: ninguna se migra. El horario 999 no existe.
             INSERT dbo.HorarioCita (HorarioId, CitaID, FechaCita, Estatus) VALUES
                 (100, 1, '{Dia(2)}', 0), (110, 2, '{Dia(2)}', 0), (110, 3, '{Dia(3)}', 0), (999, 4, '{Dia(3)}', 0),
                 (101, 5, '{Dia(4)}', 0), (101, 6, '{Dia(4)}', 0), (101, 7, '{Dia(4)}', 0), (101, 8, '{Dia(4)}', 0),
                 (100, 9, '{Dia(2)}', 0), (300, 10, '{Dia(2)}', 0), (102, 11, '{Dia(2)}', 0), (100, 12, '{Dia(3)}', 0),
+                (100, 14, '{Dia(5)}', 0), (101, 14, '{Dia(3)}', 0),
                 (100, 20, '{Dia(-40)}', 0), (102, 21, '{Dia(-40)}', 0), (110, 22, '{Dia(-10)}', 0), (999, 23, '{Dia(-10)}', 0);
 
             SET IDENTITY_INSERT dbo.Usuario ON;
@@ -163,8 +167,12 @@ public sealed class MigracionTests(FabricaTiie fabrica) : PruebaIntegracion(fabr
         codigo.ShouldBe(0, salida);
         var ofertas = await ConDbAsync(db => db.Ofertas.AsNoTracking().Include(o => o.Modulo).Include(o => o.TipoTramite).Include(o => o.Plantilla)
             .Where(o => o.IdAnterior != null).ToListAsync());
-        ofertas.Select(o => o.IdAnterior).Order().ShouldBe([10, 11, 21]);
-        ofertas.Select(o => o.TipoTramiteId).Distinct().Count().ShouldBe(2);
+        ofertas.Select(o => o.IdAnterior).Order().ShouldBe([10, 11, 21, 40, 41]);
+        ofertas.Select(o => o.TipoTramiteId).Distinct().Count().ShouldBe(4);
+        // Sin nombre o con Estatus NULL en 2016 la oferta se migra inactiva y se reporta en tramites.csv.
+        var sinNombre = ofertas.Single(o => o.IdAnterior == 40);
+        (sinNombre.TipoTramite.Nombre, sinNombre.Activo).ShouldBe(("Trámite sin nombre 40", false));
+        ofertas.Single(o => o.IdAnterior == 41).Activo.ShouldBeFalse();
         ofertas.Single(o => o.IdAnterior == 11).Modulo.CodigoPostal.ShouldBe("00000");
         ofertas.Single(o => o.IdAnterior == 10).Modulo.HorarioAtencion.ShouldBe("Lunes a viernes de 8:00 a 15:00");
 
@@ -176,8 +184,9 @@ public sealed class MigracionTests(FabricaTiie fabrica) : PruebaIntegracion(fabr
 
         var citas = await ConDbAsync(db => db.Citas.AsNoTracking().Include(c => c.Cupo).Include(c => c.Solicitante)
             .Where(c => c.FolioAnterior != null).ToListAsync());
-        // La cita 12 no tiene folio en 2016: su CitaId queda como folio anterior.
-        citas.Select(c => c.FolioAnterior).Order(StringComparer.Ordinal).ShouldBe(["12", "A-1", "A-11", "A-3", "A-5", "A-6", "A-7", "A-8"]);
+        // La cita 12 no tiene folio en 2016: su CitaId, con prefijo, queda como folio anterior.
+        citas.Select(c => c.FolioAnterior).Order(StringComparer.Ordinal)
+            .ShouldBe(["A-1", "A-11", "A-3", "A-5", "A-6", "A-7", "A-8", "SIN-FOLIO-12"]);
         citas.ShouldAllBe(c => c.Estado == EstadoCita.Agendada && c.Origen == OrigenCita.Migracion && c.AvisoAceptadoEn == null);
         citas.Single(c => c.FolioAnterior == "A-5").Solicitante.Curp.ShouldBeNull();
         var sobrecupo = citas.Single(c => c.FolioAnterior == "A-6").Cupo;
@@ -199,12 +208,19 @@ public sealed class MigracionTests(FabricaTiie fabrica) : PruebaIntegracion(fabr
         usuarios.Single(u => u.UserName == "captura1").Modulos.ShouldHaveSingleItem();
 
         File.ReadAllText(Path.Combine(_salida.FullName, "duplicados-curp.csv")).ShouldContain("Se conserva");
-        File.ReadAllText(Path.Combine(_salida.FullName, "excepciones.csv")).ShouldContain("A-4");
+        var excepciones = File.ReadAllLines(Path.Combine(_salida.FullName, "excepciones.csv"));
+        excepciones.ShouldContain(l => l.StartsWith("A-4,", StringComparison.Ordinal));
+        excepciones.ShouldContain(l => l.StartsWith("A-13,,No tiene fecha en HorarioCita (registrada el 2026-01-01)", StringComparison.Ordinal));
+        excepciones.ShouldContain(l => l.StartsWith($"A-14,{Dia(5)},Tiene 2 fechas en HorarioCita", StringComparison.Ordinal));
+        var tramites = File.ReadAllText(Path.Combine(_salida.FullName, "tramites.csv"));
+        tramites.ShouldContain("«Trámite sin nombre 40»");
+        tramites.ShouldContain("41,Duplicado de TIIE,1,Estatus vacío en 2016");
         File.ReadAllText(Path.Combine(_salida.FullName, "horas-sospechosas.csv")).ShouldContain("05:00");
 
         var (conciliado, detalle) = await ConciliarAsync();
         conciliado.ShouldBe(0, detalle);
         detalle.ShouldNotContain("DIFERENCIA");
+        detalle.ShouldContain("Citas vigentes sin fecha");
     }
 
     [Fact]

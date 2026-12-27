@@ -55,13 +55,14 @@ Sin esas variables, `migrar` se niega a correr salvo con `--llaves-locales`.
 
 | Archivo | Contenido |
 | --- | --- |
-| `modulos.csv` | Módulos con datos incompletos (se migran con «Sin dato», «Módulo {id}» o CP `00000`) o sin municipio válido |
+| `modulos.csv` | Módulos con datos incompletos (se migran con «Sin dato», «Módulo {id}» o CP `00000`), con `Estatus` vacío (se migran inactivos) o sin municipio válido |
+| `tramites.csv` | Trámites sin nombre o con `Estatus` vacío: su oferta se migra inactiva para revisarla en el panel |
 | `tipos-tramite.csv` | Trámites agrupados en cada tipo y requisito por reestructurar por nivel |
 | `tramites-sin-modulo.csv` | Trámites sin módulo válido: no generan oferta |
 | `ofertas-fusionadas.csv` | Trámites del mismo tipo en un módulo que quedaron en una sola oferta |
 | `diferencias-tramite.csv` | Notas o requisitos de una sede distintos a los del tipo (van a `NotasSede`) |
 | `horas-sospechosas.csv` | Horarios activos antes de las 07:00 o después de las 19:00 |
-| `excepciones.csv` | Citas futuras sin horario o de un trámite sin oferta: no se migran |
+| `excepciones.csv` | Citas futuras sin horario, con varias fechas en `HorarioCita` o de un trámite sin oferta, y citas vigentes sin fecha: no se migran |
 | `duplicados-curp.csv` | CURP con varias citas futuras y lo que se hizo con cada una |
 | `curps-invalidas.csv` | CURP que no pasan la validación; se migran igual |
 | `sobrecupos.csv` | Cupos con más citas que turnos; la capacidad toma el número de citas |
