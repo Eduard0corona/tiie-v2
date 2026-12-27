@@ -173,7 +173,7 @@ El administrador cambia desde el panel ([17](17-experiencia-del-panel.md#portada
 ### Mi cita (`/mi-cita`)
 
 - Con `?nueva=1`: confirmación verde con ícono y el correo enmascarado al que se envió.
-- **Comprobante tipo boleto:** folio con «Copiar folio», cuenta regresiva («Faltan 3 días», «Es mañana», «Es hoy»), fecha y hora grandes, sede con «Cómo llegar» y trámite con costo. Acciones: «Descargar comprobante (PDF)» y «Agrégala a tu calendario» con Google Calendar o un archivo `.ics` para Apple y Outlook. El evento dura 30 minutos, avisa un día antes y no lleva datos personales (`mi-cita/calendario.ts`).
+- **Comprobante tipo boleto:** folio con «Copiar folio», cuenta regresiva («Faltan 3 días», «Es mañana», «Es hoy»), fecha y hora grandes, sede con «Cómo llegar» y trámite con costo. Acciones: «Imprimir comprobante» (abre `/comprobante`, una hoja carta sin el marco del sitio) y «Agrégala a tu calendario» con Google Calendar o un archivo `.ics` para Apple y Outlook. El evento dura 30 minutos, avisa un día antes y no lleva datos personales (`mi-cita/calendario.ts`).
 - Secciones «Lleva estos requisitos», «Persona que hará el trámite» (datos enmascarados) y «¿Cambio de planes?» con el plazo de la API; «Cancelar cita» usa el estilo de peligro y el diálogo confirma con un botón destructivo.
 - Una cita que ya no está agendada se explica: cancelada o no asistida ofrecen agendar otra; reprogramada remite al correo más reciente.
 - **Sin cookie:** «Consulta tu cita» explica que se entra con el enlace del correo, que no se pide la CURP por privacidad, y ofrece «Enviarme el enlace de nuevo». **Enlace vencido** (`?error=enlace-invalido`): «Este enlace ya no es válido» con «Recuperar mi enlace».

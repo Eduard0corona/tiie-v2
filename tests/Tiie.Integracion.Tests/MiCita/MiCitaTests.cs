@@ -199,21 +199,6 @@ public sealed class MiCitaTests(FabricaTiie fabrica) : PruebaIntegracion(fabrica
     }
 
     [Fact]
-    public async Task RF04_el_comprobante_es_un_pdf_con_el_folio_en_el_nombre()
-    {
-        var cita = await ReservaAsync();
-
-        var respuesta = await cita.Cliente.GetAsync("/api/mi-cita/comprobante.pdf");
-
-        respuesta.StatusCode.ShouldBe(HttpStatusCode.OK);
-        respuesta.Content.Headers.ContentType!.MediaType.ShouldBe("application/pdf");
-        respuesta.Content.Headers.ContentDisposition!.FileName!.ShouldContain(await FolioAsync());
-        var bytes = await respuesta.Content.ReadAsByteArrayAsync();
-        System.Text.Encoding.ASCII.GetString(bytes, 0, 5).ShouldBe("%PDF-");
-        cita.Cliente.Dispose();
-    }
-
-    [Fact]
     public async Task Sin_cookie_de_cita_mi_cita_responde_401_y_salir_cierra_el_acceso()
     {
         var cita = await ReservaAsync();

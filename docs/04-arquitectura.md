@@ -56,7 +56,7 @@ flowchart TB
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AgregarObservabilidad();                                   // OpenTelemetry → Azure Monitor
-builder.Services.AgregarInfraestructura(builder.Configuration);   // DbContext, Identity stores, correo, PDF, captcha
+builder.Services.AgregarInfraestructura(builder.Configuration);   // DbContext, Identity stores, correo, Excel, captcha
 builder.Services.AgregarAplicacion(builder.Configuration);        // casos de uso, RelojAgenda, procesos
 builder.Services.AgregarSeguridad(builder.Configuration);         // Identity, cookies, políticas, Data Protection
 builder.Services.AgregarLimitesDeSolicitudes();
@@ -98,7 +98,7 @@ flowchart LR
     web["Tiie.Web<br/>host, endpoints, seguridad"]
     app["Tiie.Aplicacion<br/>casos de uso, puertos, procesos"]
     dom["Tiie.Dominio<br/>entidades y reglas"]
-    inf["Tiie.Infraestructura<br/>EF Core, Identity, correo, PDF, captcha"]
+    inf["Tiie.Infraestructura<br/>EF Core, Identity, correo, Excel, captcha"]
     cli["Tiie.Web.Client<br/>React"]
 
     web --> app
@@ -111,8 +111,8 @@ flowchart LR
 | Proyecto | Responsabilidad | Puede depender de |
 | --- | --- | --- |
 | `Tiie.Dominio` | Entidades, enums, reglas puras (`Curp`, `ReglasAgenda`, `CalculadoraDisponibilidad`), excepciones de negocio | Nada |
-| `Tiie.Aplicacion` | Casos de uso, validadores, puertos (`ITiieDb`, `ICorreo`, `IGeneradorPdf`, `ICaptcha`), `RelojAgenda`, procesos programados | `Tiie.Dominio`, EF Core (abstracciones), FluentValidation |
-| `Tiie.Infraestructura` | `TiieDbContext`, configuraciones, migraciones, Identity stores, adaptadores de correo, PDF, Excel y captcha | `Tiie.Aplicacion` |
+| `Tiie.Aplicacion` | Casos de uso, validadores, puertos (`ITiieDb`, `ICorreo`, `IGeneradorExcel`, `ICaptcha`), `RelojAgenda`, procesos programados | `Tiie.Dominio`, EF Core (abstracciones), FluentValidation |
+| `Tiie.Infraestructura` | `TiieDbContext`, configuraciones, migraciones, Identity stores, adaptadores de correo, Excel y captcha | `Tiie.Aplicacion` |
 | `Tiie.Web` | `Program.cs`, endpoints, autenticación, políticas, cabeceras, límites, OpenAPI, archivos de la SPA | `Tiie.Aplicacion`, `Tiie.Infraestructura` |
 | `Tiie.Web.Client` | Interfaz pública y `/admin` | Solo la API HTTP |
 

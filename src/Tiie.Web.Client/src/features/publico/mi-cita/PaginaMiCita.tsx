@@ -21,7 +21,7 @@ import { useMiCita, useSalirMiCita } from './useMiCita';
 type DetalleMiCita = components['schemas']['DetalleMiCita'];
 type EstadoCita = components['schemas']['EstadoCita'];
 
-/** Mi cita: consultar, descargar el comprobante, cancelar y reprogramar (RF-05). */
+/** Mi cita: consultar, imprimir el comprobante, cancelar y reprogramar (RF-05). */
 export function PaginaMiCita() {
   const [parametros] = useSearchParams();
   const enlaceInvalido = parametros.get('error') === 'enlace-invalido';
@@ -141,8 +141,8 @@ function DetalleCita({ detalle, nueva }: { detalle: DetalleMiCita; nueva: boolea
             <div>
               <p className="text-xl font-bold text-emerald-950">Tu cita quedó agendada</p>
               <p className="mt-1 text-emerald-900">
-                Te enviamos un correo a {detalle.solicitante.correo} con el comprobante y el enlace para
-                consultarla.
+                Te enviamos un correo a {detalle.solicitante.correo} con el enlace para consultarla e imprimir
+                el comprobante.
               </p>
             </div>
           </div>
@@ -233,14 +233,13 @@ function DetalleCita({ detalle, nueva }: { detalle: DetalleMiCita; nueva: boolea
             </Dato>
           </div>
           <div className="flex flex-col gap-4 border-t border-slate-100 pt-6 sm:flex-row sm:items-end sm:justify-between">
-            <a
-              href="/api/mi-cita/comprobante.pdf"
-              download
+            <Link
+              to="/comprobante"
               className={estiloBoton({ variante: agendada ? 'primario' : 'secundario' })}
             >
-              <Icono nombre="descargar" />
-              Descargar comprobante (PDF)
-            </a>
+              <Icono nombre="imprimir" />
+              Imprimir comprobante
+            </Link>
             {agendada && (
               <AgregarCalendario
                 evento={{
@@ -311,7 +310,7 @@ function DetalleCita({ detalle, nueva }: { detalle: DetalleMiCita; nueva: boolea
           ofertaId={detalle.ofertaId}
           alTerminar={() => {
             setAccion('ninguna');
-            setAviso('Tu cita cambió. Te enviamos un correo con el comprobante nuevo.');
+            setAviso('Tu cita cambió. Te enviamos un correo con el enlace nuevo.');
           }}
           alCancelar={() => setAccion('ninguna')}
         />

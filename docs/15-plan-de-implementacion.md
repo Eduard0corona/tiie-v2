@@ -47,7 +47,7 @@ Objetivo: reducir el riesgo del sistema de 2016 mientras se construye la versió
 | E6 Catálogo público | H-2.1 Inicio con trámites, requisitos y sedes | RF-01 |
 | E7 Cupos y disponibilidad | H-2.2 Generador de cupos y su proceso · H-2.3 Disponibilidad por día y cupos por fecha | RF-02, RN-02 a RN-08 |
 | E8 Reserva | H-2.4 Asistente de cuatro pasos · H-2.5 Reserva atómica con idempotencia, captcha y límites | RF-03, RN-01, RN-09, RN-10, RN-15 |
-| E9 Mi cita | H-2.6 Token, intercambio por cookie y consulta · H-2.7 Comprobante PDF · H-2.8 Cancelar y reprogramar · H-2.9 Recuperar enlace | RF-04, RF-05, RF-06, RN-13, RN-16, RN-17 |
+| E9 Mi cita | H-2.6 Token, intercambio por cookie y consulta · H-2.7 Comprobante imprimible · H-2.8 Cancelar y reprogramar · H-2.9 Recuperar enlace | RF-04, RF-05, RF-06, RN-13, RN-16, RN-17 |
 | E10 Notificaciones | H-2.10 Bandeja de salida con reintentos y plantillas · H-2.11 Recordatorios | RF-04, RF-07, RN-14 |
 | E11 Privacidad | H-2.12 Aviso de privacidad versionado | RF-08 |
 | E12 Calidad | H-2.13 Pruebas de concurrencia y de reloj · H-2.14 E2E y accesibilidad · H-2.15 Prueba de carga | [12](12-pruebas.md) |

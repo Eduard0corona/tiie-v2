@@ -59,12 +59,11 @@ public sealed class AccederConTokenManejador(ITiieDb db, ITokensCita tokens, Rel
     }
 }
 
-/// <summary>Consulta, cancelación, reprogramación y comprobante de la cita de la cookie (RF-05).</summary>
+/// <summary>Consulta, cancelación y reprogramación de la cita de la cookie (RF-05).</summary>
 public sealed class MiCitaManejador(
     ITiieDb db,
     RelojAgenda reloj,
     OperacionesCita operaciones,
-    IGeneradorPdf pdf,
     IOptions<OpcionesAgenda> agenda,
     ILogger<MiCitaManejador> logger)
 {
@@ -94,12 +93,6 @@ public sealed class MiCitaManejador(
         var detalle = await ConsultarAsync(nueva.CitaId, ct);
         logger.LogInformation("Cita {Folio} reprogramada por el ciudadano como {FolioNuevo}", cita.Folio, detalle.Folio);
         return (detalle, new AccesoMiCita(nueva.CitaId, nueva.Token.VenceEn));
-    }
-
-    public async Task<(byte[] Contenido, string Folio)> ComprobanteAsync(int citaId, CancellationToken ct)
-    {
-        var cita = await ConsultasCita.ExigirAsync(db, citaId, ct);
-        return (pdf.Comprobante(cita), cita.Folio);
     }
 
     private DetalleMiCita Detalle(DatosCita c)

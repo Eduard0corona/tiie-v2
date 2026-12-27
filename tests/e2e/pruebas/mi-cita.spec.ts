@@ -1,4 +1,3 @@
-import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { revisarAccesibilidad } from '../ayudas/accesibilidad';
 import { buscarLugar, reservarCita } from '../ayudas/api';
@@ -9,7 +8,7 @@ import { personaNueva } from '../ayudas/persona';
 
 test.describe('Mi cita', () => {
   // Flujo 4 de docs/12: enlace del correo → Mi cita → comprobante → cancelar.
-  test('el enlace del correo abre la cita, descarga el comprobante y la cancela', async ({ page, request }) => {
+  test('el enlace del correo abre la cita, muestra el comprobante y la cancela', async ({ page, request }) => {
     test.skip(!carpetaCorreos(), MOTIVO_SIN_BUZON);
     const persona = personaNueva();
     // RN-13: con dos días de anticipación todavía se puede cancelar en línea.
@@ -24,11 +23,11 @@ test.describe('Mi cita', () => {
     await expect(page.getByRole('heading', { name: 'Tu cita' })).toBeVisible();
     await expect(page.getByText(cita.folio, { exact: true })).toBeVisible();
 
-    const descarga = page.waitForEvent('download');
-    await page.getByRole('link', { name: 'Descargar comprobante (PDF)' }).click();
-    const pdf = await descarga;
-    const contenido = await readFile(await pdf.path());
-    expect(contenido.subarray(0, 5).toString('latin1')).toBe('%PDF-');
+    await page.getByRole('link', { name: 'Imprimir comprobante' }).click();
+    await expect(page.getByRole('heading', { name: 'Comprobante de cita' })).toBeVisible();
+    await expect(page.getByText(cita.folio, { exact: true })).toBeVisible();
+    await revisarAccesibilidad(page, 'Comprobante');
+    await page.getByRole('link', { name: 'Volver a mi cita' }).click();
 
     await page.getByRole('button', { name: 'Cancelar cita' }).click();
     const dialogo = page.getByRole('dialog', { name: '¿Cancelar tu cita?' });
@@ -67,7 +66,7 @@ test.describe('Mi cita', () => {
     await elegirHora(page, nuevo.cupo.hora);
     await page.getByRole('button', { name: 'Confirmar el cambio' }).click();
 
-    await expect(page.getByText('Tu cita cambió. Te enviamos un correo con el comprobante nuevo.')).toBeVisible();
+    await expect(page.getByText('Tu cita cambió. Te enviamos un correo con el enlace nuevo.')).toBeVisible();
     await expect(page.getByText(fechaLarga(nuevo.fecha), { exact: true })).toBeVisible();
     await expect(page.getByText(nuevo.cupo.hora, { exact: true })).toBeVisible();
     await expect(page.getByText('Agendada', { exact: true })).toBeVisible();

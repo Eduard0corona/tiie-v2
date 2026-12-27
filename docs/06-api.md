@@ -210,7 +210,6 @@ Requiere la cookie `tiie_cita` ([07](07-autenticacion-y-autorizacion.md#acceso-d
 | --- | --- | --- | --- |
 | GET | `/mi-cita/{token}` | — | 302 a `/mi-cita` con la cookie, o a `/mi-cita?error=enlace-invalido` |
 | GET | `/api/mi-cita` | — | Detalle de la cita (abajo) |
-| GET | `/api/mi-cita/comprobante.pdf` | — | `application/pdf` |
 | POST | `/api/mi-cita/cancelacion` | `{ "motivo": "opcional" }` | 200 con el detalle actualizado; 422 `CitaNoModificable` |
 | POST | `/api/mi-cita/reprogramacion` | `{ "cupoId": 81301 }` | 200 con el detalle de la cita nueva y la cookie actualizada; 409 `SinCupo`; 422 `CitaNoModificable` o `FueraDeVentana` |
 | POST | `/api/mi-cita/salida` | — | 204; borra la cookie |
@@ -288,7 +287,7 @@ Las listas se filtran a los módulos del usuario; un recurso de otro módulo res
 | POST | `/api/admin/citas/{citaId}/cancelacion` | Personal + módulo | `{ motivo }` | 200 `{ estado }` |
 | POST | `/api/admin/citas/{citaId}/reprogramacion` | Personal + módulo | `{ cupoId, motivo }` | 200 `{ citaId, folio }` |
 | POST | `/api/admin/citas/{citaId}/reenvio` | Personal + módulo | — | 202; encola la confirmación otra vez |
-| GET | `/api/admin/citas/{citaId}/comprobante.pdf` | Personal + módulo | — | PDF |
+| GET | `/api/admin/citas/{citaId}/comprobante` | Personal + módulo | — | Datos del comprobante imprimible, con la CURP enmascarada |
 | GET | `/api/admin/ofertas/{ofertaId}/cupos` | Personal + módulo | `desde`, `hasta` (admite hoy) | `[{ cupoId, fecha, hora, capacidad, ocupados, cerrado, motivoCierre, capacidadManual, aperturaManual, version }]`; `motivoCierre` es `Personal`, `Bloqueo`, `FueraDePlantilla` o `null` si está abierto; `aperturaManual` dice si el personal lo abrió aunque lo cerraban un bloqueo o la plantilla |
 
 ### Catálogos
@@ -375,7 +374,7 @@ Un administrador no puede desactivarse a sí mismo ni quitarse el rol, y siempre
 
 | Método | Ruta | Acceso | Notas |
 | --- | --- | --- | --- |
-| GET | `/api/admin/reportes/citas` | Supervisor | `desde`, `hasta` (inclusivos), `moduloId`, `tipoTramiteId`, `estado`, `formato=json\|xlsx\|pdf` |
+| GET | `/api/admin/reportes/citas` | Supervisor | `desde`, `hasta` (inclusivos), `moduloId`, `tipoTramiteId`, `estado`, `formato=json\|xlsx` |
 | GET | `/api/admin/tablero` | Personal | `moduloId` opcional; `{ hoy, proximos7Dias, inasistencia30Dias }` |
 | GET | `/api/admin/auditoria` | Administrador | `desde`, `hasta`, `usuarioId`, `accion`, `entidad`, paginación |
 | GET | `/api/admin/procesos` | Administrador | Última ejecución de cada proceso programado |

@@ -69,9 +69,9 @@ describe('Ventanilla', () => {
     expect(await screen.findByRole('heading', { name: 'Cita registrada' })).toBeInTheDocument();
     expect(screen.getByText('Folio 261103-1000099')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Ver la cita' })).toHaveAttribute('href', '/admin/citas/5100');
-    expect(screen.getByRole('link', { name: 'Descargar comprobante (PDF)' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Imprimir comprobante' })).toHaveAttribute(
       'href',
-      '/api/admin/citas/5100/comprobante.pdf',
+      '/admin/citas/5100/comprobante',
     );
     expect(cuerpo).toEqual({
       cupoId: 900,

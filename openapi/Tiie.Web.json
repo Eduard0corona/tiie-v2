@@ -465,28 +465,6 @@
         }
       }
     },
-    "/api/mi-cita/comprobante.pdf": {
-      "get": {
-        "tags": [
-          "Mi cita"
-        ],
-        "responses": {
-          "200": {
-            "description": "OK"
-          },
-          "default": {
-            "description": "Error como Problem Details con codigo.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemaApi"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/mi-cita/cancelacion": {
       "post": {
         "tags": [
@@ -1418,7 +1396,7 @@
         }
       }
     },
-    "/api/admin/citas/{citaId}/comprobante.pdf": {
+    "/api/admin/citas/{citaId}/comprobante": {
       "get": {
         "tags": [
           "Administración · Citas"
@@ -1436,7 +1414,14 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComprobanteCita"
+                }
+              }
+            }
           },
           "default": {
             "description": "Error como Problem Details con codigo.",
@@ -3601,6 +3586,50 @@
         ],
         "type": "string"
       },
+      "ComprobanteCita": {
+        "required": [
+          "folio",
+          "folioAnterior",
+          "estado",
+          "fecha",
+          "hora",
+          "modulo",
+          "tramite",
+          "solicitante"
+        ],
+        "type": "object",
+        "properties": {
+          "folio": {
+            "type": "string"
+          },
+          "folioAnterior": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "estado": {
+            "$ref": "#/components/schemas/EstadoCita"
+          },
+          "fecha": {
+            "type": "string",
+            "format": "date"
+          },
+          "hora": {
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+            "type": "string"
+          },
+          "modulo": {
+            "$ref": "#/components/schemas/ModuloMiCita"
+          },
+          "tramite": {
+            "$ref": "#/components/schemas/TramiteMiCita"
+          },
+          "solicitante": {
+            "$ref": "#/components/schemas/SolicitanteComprobante"
+          }
+        }
+      },
       "ConfiguracionPublica": {
         "required": [
           "claveSitioCaptcha",
@@ -5583,6 +5612,21 @@
           },
           "mfaActivo": {
             "type": "boolean"
+          }
+        }
+      },
+      "SolicitanteComprobante": {
+        "required": [
+          "nombreCompleto",
+          "curp"
+        ],
+        "type": "object",
+        "properties": {
+          "nombreCompleto": {
+            "type": "string"
+          },
+          "curp": {
+            "type": "string"
           }
         }
       },

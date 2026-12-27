@@ -100,7 +100,6 @@ public sealed class FabricaTiie : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Captcha:ClaveSitio", "clave-sitio-pruebas");
         builder.UseSetting("Captcha:ClaveSecreta", "clave-secreta-pruebas");
         builder.UseSetting("Semilla:ContrasenaAdministrador", "semilla-de-pruebas-larga");
-        builder.UseSetting("Documentos:LicenciaQuestPdf", "Community");
         // Las pruebas de procesos los ejecutan directamente.
         builder.UseSetting("Procesos:Habilitados", "false");
         // Muchas pruebas entran desde la misma «IP»; el límite de entrar tiene su propia prueba.

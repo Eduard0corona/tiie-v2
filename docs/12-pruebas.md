@@ -114,7 +114,7 @@ Playwright contra QA, en un perfil de celular (Pixel 7) y uno de escritorio:
 1. Reserva completa: sede, fecha, hora, datos y Mi cita con el aviso de cita nueva.
 2. Reserva con cupo lleno a mitad del flujo: mensaje y regreso al paso de hora.
 3. CURP con cita activa: ofrece recuperar el enlace.
-4. Enlace del correo (leído del buzón de prueba) → Mi cita → descargar PDF → cancelar.
+4. Enlace del correo (leído del buzón de prueba) → Mi cita → comprobante → cancelar.
 5. Reprogramar desde Mi cita.
 6. Personal: entrar con MFA, agenda del día, marcar asistencia.
 7. Supervisor: editar una plantilla y ver el cambio en la disponibilidad pública.

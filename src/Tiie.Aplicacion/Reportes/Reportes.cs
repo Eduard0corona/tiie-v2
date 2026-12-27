@@ -7,13 +7,6 @@ using Tiie.Dominio.Citas;
 
 namespace Tiie.Aplicacion.Reportes;
 
-public enum FormatoReporte
-{
-    Json,
-    Xlsx,
-    Pdf,
-}
-
 public sealed record FiltroReporte(DateOnly Desde, DateOnly Hasta, int? ModuloId, int? TipoTramiteId, EstadoCita? Estado);
 
 public sealed record FilaReporte(
@@ -27,9 +20,9 @@ public sealed record ReporteCitas(
 
 public sealed record ArchivoReporte(byte[] Contenido, string TipoContenido, string Nombre);
 
-/// <summary>Reportes con las mismas filas en pantalla, Excel y PDF. Un supervisor solo ve sus módulos.</summary>
+/// <summary>Reportes con las mismas filas en pantalla y en Excel. Un supervisor solo ve sus módulos.</summary>
 public sealed class ReportesManejador(
-    ITiieDb db, IAutorizacionModulo alcance, IGeneradorExcel excel, IGeneradorPdf pdf, RelojAgenda reloj)
+    ITiieDb db, IAutorizacionModulo alcance, IGeneradorExcel excel, RelojAgenda reloj)
 {
     public const int FilasMaximas = 20_000;
 
@@ -64,7 +57,7 @@ public sealed class ReportesManejador(
         return new ReporteCitas(filtro, [.. filas.Take(FilasMaximas)], [.. totales.OrderBy(t => t.Estado)], truncado);
     }
 
-    public async Task<ArchivoReporte> ExportarAsync(FiltroReporte filtro, FormatoReporte formato, CancellationToken ct)
+    public async Task<ArchivoReporte> ExportarAsync(FiltroReporte filtro, CancellationToken ct)
     {
         var reporte = await CitasAsync(filtro, ct);
         var documento = new DocumentoReporte(
@@ -78,9 +71,7 @@ public sealed class ReportesManejador(
             [.. reporte.Filas.Select(f => (IReadOnlyList<string>)[f.Folio, Formatos.FechaCorta(f.Fecha), Formatos.Hora(f.Hora), f.Modulo, f.Tramite, Estado(f.Estado), f.Origen.ToString()])],
             reloj.AhoraUtc());
         var nombre = string.Create(CultureInfo.InvariantCulture, $"citas-{filtro.Desde:yyyyMMdd}-{filtro.Hasta:yyyyMMdd}");
-        return formato == FormatoReporte.Pdf
-            ? new ArchivoReporte(pdf.Reporte(documento), "application/pdf", nombre + ".pdf")
-            : new ArchivoReporte(excel.Reporte(documento), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", nombre + ".xlsx");
+        return new ArchivoReporte(excel.Reporte(documento), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", nombre + ".xlsx");
     }
 
     private static string Estado(EstadoCita estado) => estado == EstadoCita.NoAsistio ? "No asistió" : estado.ToString();

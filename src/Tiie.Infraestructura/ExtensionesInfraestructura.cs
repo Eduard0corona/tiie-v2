@@ -73,11 +73,6 @@ public static class ExtensionesInfraestructura
         services.AddSingleton<ITokensCita, TokensCita>();
         services.AddHttpClient<ICaptcha, CaptchaTurnstile>();
 
-        services.AddOptions<OpcionesDocumentos>()
-            .Bind(configuration.GetSection(OpcionesDocumentos.Seccion))
-            .ValidateDataAnnotations()
-            .ValidateOnStart();
-        services.AddSingleton<IGeneradorPdf, GeneradorPdf>();
         services.AddSingleton<IGeneradorExcel, GeneradorExcel>();
 
         services.AddScoped<IUsuariosLectura, UsuariosLectura>();

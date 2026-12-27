@@ -116,7 +116,7 @@ export function LayoutAdmin() {
     }`;
 
   return (
-    <div className="min-h-dvh bg-slate-50 lg:grid lg:grid-cols-[17rem_minmax(0,1fr)]">
+    <div className="min-h-dvh bg-slate-50 lg:grid lg:grid-cols-[17rem_minmax(0,1fr)] print:block print:bg-white">
       <a
         href="#contenido"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-white focus:p-3 focus:font-semibold focus:shadow-elevada"
@@ -137,7 +137,7 @@ export function LayoutAdmin() {
         aria-label="Panel"
         className={`${
           menuAbierto ? 'fixed inset-y-0 left-0 z-50 flex w-72 shadow-elevada' : 'hidden'
-        } flex-col border-r border-slate-200 bg-white lg:sticky lg:top-0 lg:z-auto lg:flex lg:h-dvh lg:w-auto lg:shadow-none`}
+        } flex-col border-r border-slate-200 bg-white lg:sticky lg:top-0 lg:z-auto lg:flex lg:h-dvh lg:w-auto lg:shadow-none print:hidden`}
       >
         <div className="flex h-16 shrink-0 items-center border-b border-slate-100 px-5">
           <Marca a="/admin/agenda" subtitulo="Panel del personal" etiqueta="Citas TIIE, panel del personal" />
@@ -212,8 +212,8 @@ export function LayoutAdmin() {
         </div>
       </nav>
 
-      <div className="flex min-w-0 flex-col">
-        <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur-md">
+      <div className="flex min-w-0 flex-col print:block">
+        <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur-md print:hidden">
           <div className="flex h-16 items-center gap-3 px-4 sm:px-6 lg:px-8">
             <button
               type="button"

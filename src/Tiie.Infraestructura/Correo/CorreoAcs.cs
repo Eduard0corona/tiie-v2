@@ -19,8 +19,6 @@ public sealed class CorreoAcs(EmailClient cliente, IOptions<OpcionesCorreo> opci
 
         var contenido = new EmailContent(mensaje.Asunto) { Html = mensaje.Html, PlainText = mensaje.Texto };
         var correo = new EmailMessage(opciones.Value.Remitente, mensaje.Destinatario, contenido);
-        foreach (var adjunto in mensaje.Adjuntos ?? [])
-            correo.Attachments.Add(new EmailAttachment(adjunto.Nombre, adjunto.TipoContenido, BinaryData.FromBytes(adjunto.Contenido)));
 
         try
         {

@@ -16,6 +16,7 @@ export const clavesAdmin = {
   agenda: (moduloId: number, fecha: string) => ['admin', 'agenda', moduloId, fecha] as const,
   citas: (filtros: object) => ['admin', 'citas', filtros] as const,
   cita: (citaId: number) => ['admin', 'cita', citaId] as const,
+  comprobante: (citaId: number) => ['admin', 'cita', citaId, 'comprobante'] as const,
   bloqueos: (filtros: object) => ['admin', 'bloqueos', filtros] as const,
   usuarios: (filtros: object) => ['admin', 'usuarios', filtros] as const,
   usuario: (usuarioId: number) => ['admin', 'usuario', usuarioId] as const,

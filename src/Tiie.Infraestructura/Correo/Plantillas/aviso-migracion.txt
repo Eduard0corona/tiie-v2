@@ -11,10 +11,10 @@ Trámite: {{Tramite}}
 Lleva estos requisitos:
 {{Requisitos}}
 
-Ver tu cita:
+Ver tu cita e imprimir el comprobante nuevo:
 {{Enlace}}
 
-El comprobante nuevo va adjunto en PDF. No compartas este enlace: da acceso a tu cita.
+No compartas este enlace: da acceso a tu cita.
 
 --
 Aviso de privacidad simplificado: tus datos se usan solo para agendar y atender tu cita del trámite de la TIIE y para avisarte sobre ella. Consulta el aviso integral en {{AvisoPrivacidad}}

@@ -144,18 +144,20 @@ export function PaginaVentanilla() {
       <section className="flex max-w-xl flex-col gap-4">
         <EncabezadoPagina titulo="Cita registrada" />
         <Alerta tono="exito" titulo={`Folio ${registrada.folio}`}>
-          Entrega el comprobante a la persona. Si dio correo, también se lo enviamos.
+          Entrega el comprobante a la persona. Si dio correo, también le enviamos el enlace.
         </Alerta>
         <div className="flex flex-wrap gap-2">
           <Link to={`/admin/citas/${registrada.citaId}`} className={estiloBoton({ variante: 'secundario' })}>
             Ver la cita
           </Link>
-          <a
-            href={`/api/admin/citas/${registrada.citaId}/comprobante.pdf`}
+          {/* En otra pestaña: al volver sigue aquí el folio y «Registrar otra cita». */}
+          <Link
+            to={`/admin/citas/${registrada.citaId}/comprobante`}
+            target="_blank"
             className={estiloBoton({ variante: 'secundario' })}
           >
-            Descargar comprobante (PDF)
-          </a>
+            Imprimir comprobante
+          </Link>
           <Boton onClick={registrarOtra}>Registrar otra cita</Boton>
         </div>
       </section>
