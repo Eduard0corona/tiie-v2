@@ -18,8 +18,8 @@ public static class Servicios
 {
     public static ServiceProvider Crear(string cadenaDestino, IEnumerable<KeyValuePair<string, string?>>? adicional = null)
     {
-        // Variables de entorno primero: la cadena de --destino siempre gana. DataProtection__BlobUri y
-        // DataProtection__KeyUri llegan por entorno, igual que en el sitio.
+        // Variables de entorno primero: la cadena de --destino siempre gana. DataProtection__KeyUri y
+        // DataProtection__BlobUri llegan por entorno, igual que en el sitio.
         var configuracion = new ConfigurationBuilder()
             .AddEnvironmentVariables()
             .AddInMemoryCollection([new("ConnectionStrings:Tiie", cadenaDestino), .. adicional ?? []])

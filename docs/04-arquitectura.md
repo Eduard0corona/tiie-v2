@@ -195,7 +195,7 @@ El detalle está en [10-notificaciones-y-procesos.md](10-notificaciones-y-proces
 | `Correo` | `Proveedor` (`Archivo` o `Acs`), `Remitente`, `NombreRemitente`, `AcsEndpoint` | Configuración de App Service |
 | `Captcha` | `ClaveSitio`, `ClaveSecreta` | `ClaveSecreta` como referencia a Key Vault |
 | `Limites` | Una subsección por política: `Permitidas`, `VentanaMinutos` ([11](11-seguridad-y-privacidad.md#límites-de-solicitudes)) | `appsettings.json`; se sobrescribe en App Service si hace falta |
-| `DataProtection` | `BlobUri`, `KeyUri` | Configuración de App Service |
+| `DataProtection` | `KeyUri` y, opcional, `BlobUri` ([ADR 0009](adr/0009-llaves-de-data-protection-en-la-base.md)) | Configuración de App Service |
 | `Semilla` | `CorreoAdministrador`, `ContrasenaAdministrador` | Solo Development, con `dotnet user-secrets` |
 | `APPLICATIONINSIGHTS_CONNECTION_STRING` | — | Configuración de App Service |
 
@@ -211,4 +211,4 @@ Cada sección se enlaza a una clase `Opciones…` con `ValidateDataAnnotations()
 
 ## Escalabilidad
 
-Una instancia basta para empezar. Para escalar horizontalmente ya está resuelto lo necesario: llaves de Data Protection compartidas en Storage, procesos con candados en SQL y ningún estado en memoria salvo los límites de solicitudes, que se vuelven por instancia. Si la temporada lo exige, el siguiente paso es Azure Front Door con WAF delante del sitio.
+Una instancia basta para empezar. Para escalar horizontalmente ya está resuelto lo necesario: llaves de Data Protection compartidas en Storage o en la base, procesos con candados en SQL y ningún estado en memoria salvo los límites de solicitudes, que se vuelven por instancia. Si la temporada lo exige, el siguiente paso es Azure Front Door con WAF delante del sitio.

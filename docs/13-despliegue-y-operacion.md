@@ -52,8 +52,8 @@ Se define en la configuración de App Service; los secretos son referencias a Ke
 | `Correo__Remitente` | Dirección del dominio verificado |
 | `Captcha__ClaveSitio` | Clave pública de Turnstile |
 | `Captcha__ClaveSecreta` | Referencia a Key Vault |
-| `DataProtection__BlobUri` | URI del blob de llaves |
-| `DataProtection__KeyUri` | URI de la llave en Key Vault |
+| `DataProtection__BlobUri` | URI del blob de llaves. Sin valor, se guardan en la base ([ADR 0009](adr/0009-llaves-de-data-protection-en-la-base.md)) |
+| `DataProtection__KeyUri` | URI de la llave en Key Vault; sin valor el sitio no arranca |
 | `Documentos__LicenciaQuestPdf` | `Community`, `Professional` o `Enterprise`; sin valor el sitio no arranca ([01](01-vision-y-alcance.md#preguntas-abiertas)) |
 | `Procesos__Habilitados` | De ranura: `true` en producción y `false` en `staging`, para que el código nuevo no envíe correos ni corra procesos mientras se prueba |
 | `WEBSITE_SWAP_WARMUP_PING_PATH` | `/salud`; el intercambio espera a que responda 200 |

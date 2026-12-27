@@ -30,7 +30,8 @@ public static class Consola
 
           --salida <carpeta>   Reportes; por omisión artifacts/migracion/<fecha y hora>.
           --llaves-locales     Protege los tokens con las llaves del perfil local, solo para un destino local.
-                               Para Azure, define DataProtection__BlobUri y DataProtection__KeyUri como en el sitio.
+                               Para Azure, define DataProtection__KeyUri como en el sitio, y
+                               DataProtection__BlobUri si el sitio guarda sus llaves en Storage.
 
         Los reportes contienen datos personales: genéralos solo en un equipo autorizado y bórralos después del corte.
         """;
@@ -91,8 +92,8 @@ public static class Consola
         if (!Servicios.LlavesConfiguradas().Configurado && !a.Bandera("llaves-locales"))
         {
             await errores.WriteLineAsync(
-                "Los tokens de las citas deben protegerse con las llaves del sitio. Define DataProtection__BlobUri y " +
-                "DataProtection__KeyUri como en el sitio, o usa --llaves-locales si el destino es local.");
+                "Los tokens de las citas deben protegerse con las llaves del sitio. Define DataProtection__KeyUri " +
+                "(y DataProtection__BlobUri, si el sitio la usa) como en el sitio, o usa --llaves-locales si el destino es local.");
             return 2;
         }
         if (!await EsquemaCoincideAsync(lector, salida, ct))

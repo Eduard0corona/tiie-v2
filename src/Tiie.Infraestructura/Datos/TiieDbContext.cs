@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -14,7 +15,7 @@ using Tiie.Infraestructura.Identidad;
 namespace Tiie.Infraestructura.Datos;
 
 public sealed class TiieDbContext(DbContextOptions<TiieDbContext> options)
-    : IdentityDbContext<Usuario, Rol, int>(options), ITiieDb
+    : IdentityDbContext<Usuario, Rol, int>(options), ITiieDb, IDataProtectionKeyContext
 {
     /// <summary>Secuencia del número del folio (RN-10).</summary>
     public const string SecuenciaFolio = "SecuenciaFolio";
@@ -38,6 +39,9 @@ public sealed class TiieDbContext(DbContextOptions<TiieDbContext> options)
     public DbSet<UsuarioModulo> UsuariosModulos => Set<UsuarioModulo>();
     public DbSet<ContenidoPortada> ContenidosPortada => Set<ContenidoPortada>();
     public DbSet<PreguntaFrecuente> PreguntasFrecuentes => Set<PreguntaFrecuente>();
+
+    /// <summary>Tabla <c>LlaveDataProtection</c> (ADR 0009). El nombre lo fija <see cref="IDataProtectionKeyContext"/>.</summary>
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

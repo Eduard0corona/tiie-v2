@@ -29,7 +29,7 @@ ASP.NET Core 10 con minimal APIs, organizado por característica. Las reglas viv
 | --- | --- |
 | `Tiie.Dominio` | Ninguno |
 | `Tiie.Aplicacion` | `Microsoft.EntityFrameworkCore.Relational`, `FluentValidation`, `Microsoft.Extensions.Hosting.Abstractions`, `Microsoft.Extensions.Options.ConfigurationExtensions` y `.DataAnnotations` (opciones validadas al iniciar) |
-| `Tiie.Infraestructura` | `Microsoft.EntityFrameworkCore.SqlServer`, `Microsoft.AspNetCore.Identity.EntityFrameworkCore`, `Azure.Identity`, `Azure.Communication.Email`, `QuestPDF`, `ClosedXML`, `Azure.Extensions.AspNetCore.DataProtection.Blobs`, `Azure.Extensions.AspNetCore.DataProtection.Keys` |
+| `Tiie.Infraestructura` | `Microsoft.EntityFrameworkCore.SqlServer`, `Microsoft.AspNetCore.Identity.EntityFrameworkCore`, `Azure.Identity`, `Azure.Communication.Email`, `QuestPDF`, `ClosedXML`, `Azure.Extensions.AspNetCore.DataProtection.Blobs`, `Azure.Extensions.AspNetCore.DataProtection.Keys`, `Microsoft.AspNetCore.DataProtection.EntityFrameworkCore` |
 | `Tiie.Web` | `Microsoft.AspNetCore.OpenApi`, `Microsoft.Extensions.ApiDescription.Server`, `Azure.Monitor.OpenTelemetry.AspNetCore`, `Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore` |
 | Pruebas | `xunit.v3` (con Microsoft.Testing.Platform, ver `global.json`), `Shouldly`, `Microsoft.AspNetCore.Mvc.Testing`, `Testcontainers.MsSql`, `Respawn`, `Microsoft.Extensions.TimeProvider.Testing`. Las reglas de arquitectura revisan las referencias de cada ensamblado con reflexión, sin `NetArchTest` |
 
