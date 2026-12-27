@@ -110,7 +110,7 @@ Reglas:
 | --- | --- |
 | Acceso a Azure SQL | Sin secreto: identidad administrada asignada por el usuario (`Authentication=Active Directory Default`) |
 | Clave secreta de Turnstile | Key Vault, como referencia en la configuración de App Service |
-| Llaves de Data Protection | Storage, protegidas con una llave de Key Vault |
+| Llaves de Data Protection | Storage o la tabla `LlaveDataProtection`, siempre protegidas con una llave de Key Vault |
 | Envío de correo | Sin secreto: identidad administrada hacia Communication Services, con las claves de acceso del recurso desactivadas |
 | Despliegue | Sin secreto: credencial federada OIDC de GitHub Actions; publicación básica (FTP y SCM) desactivada |
 | Desarrollo local | `dotnet user-secrets`; nunca en `appsettings.*.json` |

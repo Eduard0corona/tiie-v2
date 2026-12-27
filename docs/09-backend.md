@@ -29,7 +29,7 @@ ASP.NET Core 10 con minimal APIs, organizado por característica. Las reglas viv
 | --- | --- |
 | `Tiie.Dominio` | Ninguno |
 | `Tiie.Aplicacion` | `Microsoft.EntityFrameworkCore.Relational`, `FluentValidation`, `Microsoft.Extensions.Hosting.Abstractions`, `Microsoft.Extensions.Options.ConfigurationExtensions` y `.DataAnnotations` (opciones validadas al iniciar) |
-| `Tiie.Infraestructura` | `Microsoft.EntityFrameworkCore.SqlServer`, `Microsoft.AspNetCore.Identity.EntityFrameworkCore`, `Azure.Identity`, `Azure.Communication.Email`, `QuestPDF`, `ClosedXML`, `Azure.Extensions.AspNetCore.DataProtection.Blobs`, `Azure.Extensions.AspNetCore.DataProtection.Keys` |
+| `Tiie.Infraestructura` | `Microsoft.EntityFrameworkCore.SqlServer`, `Microsoft.AspNetCore.Identity.EntityFrameworkCore`, `Azure.Identity`, `Azure.Communication.Email`, `QuestPDF`, `ClosedXML`, `Azure.Extensions.AspNetCore.DataProtection.Blobs`, `Azure.Extensions.AspNetCore.DataProtection.Keys`, `Microsoft.AspNetCore.DataProtection.EntityFrameworkCore` |
 | `Tiie.Web` | `Microsoft.AspNetCore.OpenApi`, `Microsoft.Extensions.ApiDescription.Server`, `Azure.Monitor.OpenTelemetry.AspNetCore`, `Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore` |
 | Pruebas | `xunit.v3` (con Microsoft.Testing.Platform, ver `global.json`), `Shouldly`, `Microsoft.AspNetCore.Mvc.Testing`, `Testcontainers.MsSql`, `Respawn`, `Microsoft.Extensions.TimeProvider.Testing`. Las reglas de arquitectura revisan las referencias de cada ensamblado con reflexión, sin `NetArchTest` |
 
@@ -280,5 +280,5 @@ La generación arranca la aplicación sin servirla. Por eso `Program.cs` no regi
 ## Opciones y arranque
 
 - Cada sección de configuración tiene su clase (`OpcionesAgenda`, `OpcionesSitio`, `OpcionesCorreo`, `OpcionesCaptcha`, `OpcionesDataProtection`) con `ValidateDataAnnotations()` y `ValidateOnStart()`.
-- En Development y QA, `ISembradorDesarrollo` crea catálogos de ejemplo y el administrador semilla si la base está vacía.
+- En Development y QA, `ISembradorDesarrollo` crea catálogos de ejemplo si la base está vacía y el administrador semilla si no existe, aunque ya haya administradores migrados sin contraseña.
 - `/salud` comprueba el `DbContext`; App Service lo usa como *health check* y el cambio de ranura espera a que responda 200.

@@ -330,6 +330,16 @@ Las tablas de Identity se renombran en `OnModelCreating`: `Usuario`, `Rol`, `Usu
 | `UltimoResultado` | `varchar(20)` | Sí | `Correcto` o `Error` |
 | `Detalle` | `nvarchar(1000)` | Sí | Resumen, sin datos personales |
 
+**LlaveDataProtection**
+
+Llaves de Data Protection cuando el sitio no usa Storage ([ADR 0009](adr/0009-llaves-de-data-protection-en-la-base.md)). El XML va cifrado con Key Vault. No se borra: invalidaría sesiones y enlaces.
+
+| Columna | Tipo | Nulo | Notas |
+| --- | --- | --- | --- |
+| `LlaveDataProtectionId` | `int` | No | PK identity |
+| `FriendlyName` | `nvarchar(100)` | Sí | Nombre que asigna ASP.NET Core |
+| `Xml` | `nvarchar(max)` | Sí | Llave cifrada |
+
 ## Secuencia
 
 ```sql

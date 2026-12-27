@@ -295,7 +295,7 @@ public sealed class MigracionTests(FabricaTiie fabrica) : PruebaIntegracion(fabr
             "--llaves-locales", "--salida", _salida.FullName);
 
         sinLlaves.ShouldBe(2);
-        mensaje.ShouldContain("DataProtection__BlobUri");
+        mensaje.ShouldContain("DataProtection__KeyUri");
         sinRol.ShouldBe(2);
         mensajeRol.ShouldContain("no cubre los valores de Usuario.Tipo: 1, 2");
         (await ConDbAsync(db => db.Modulos.CountAsync())).ShouldBe(0);

@@ -28,7 +28,8 @@ public interface ISembradorDesarrollo
 
 /// <summary>
 /// Catálogos de ejemplo (Sinaloa, tipos de trámite, dos módulos con ofertas y plantillas) y el
-/// administrador semilla. Cada parte se siembra solo si su tabla está vacía; es seguro repetirlo.
+/// administrador semilla. Cada catálogo se siembra solo si su tabla está vacía, y el administrador, si no existe un
+/// usuario con su nombre; es seguro repetirlo.
 /// </summary>
 public sealed class SembradorDesarrollo(
     TiieDbContext db,
@@ -175,10 +176,11 @@ public sealed class SembradorDesarrollo(
 
     private async Task SembrarAdministradorAsync()
     {
-        if ((await usuarios.GetUsersInRoleAsync(Roles.Administrador)).Count > 0)
+        // Por nombre y no por rol: después de un ensayo de migración hay administradores, pero sin contraseña.
+        var opciones = semilla.Value;
+        if (await usuarios.FindByNameAsync(opciones.UsuarioAdministrador) is not null)
             return;
 
-        var opciones = semilla.Value;
         if (string.IsNullOrWhiteSpace(opciones.ContrasenaAdministrador))
         {
             logger.LogWarning(

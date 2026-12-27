@@ -293,3 +293,5 @@ services.AddDataProtection()
 ```
 
 `credencial` es `DefaultAzureCredential`, que en Azure usa la identidad administrada del sitio. En desarrollo, las llaves quedan en el perfil local del usuario. Perder las llaves invalida sesiones y los enlaces de los correos ya enviados, por eso el contenedor de Storage y la llave de Key Vault tienen bloqueo contra borrado.
+
+Sin `BlobUri`, las llaves se guardan en la tabla `LlaveDataProtection` de la base, cifradas con la misma llave de Key Vault (`PersistKeysToDbContext<TiieDbContext>()`). `KeyUri` es obligatorio en los dos casos ([ADR 0009](adr/0009-llaves-de-data-protection-en-la-base.md)).

@@ -2,6 +2,7 @@ using Azure.Identity;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Tiie.Infraestructura.Datos;
 
 namespace Tiie.Infraestructura.Llaves;
 
@@ -10,13 +11,16 @@ public sealed class OpcionesDataProtection
 {
     public const string Seccion = "DataProtection";
 
-    /// <summary>Blob donde se guardan las llaves, por ejemplo <c>https://sttiieprod.blob.core.windows.net/dataprotection/llaves.xml</c>.</summary>
+    /// <summary>
+    /// Blob donde se guardan las llaves, por ejemplo <c>https://sttiieprod.blob.core.windows.net/dataprotection/llaves.xml</c>.
+    /// Vacío, se guardan en la base (ADR 0009).
+    /// </summary>
     public string? BlobUri { get; set; }
 
-    /// <summary>Llave de Key Vault que cifra las llaves.</summary>
+    /// <summary>Llave de Key Vault que cifra las llaves. Es obligatoria: sin ella no se comparten.</summary>
     public string? KeyUri { get; set; }
 
-    public bool Configurado => !string.IsNullOrWhiteSpace(BlobUri) && !string.IsNullOrWhiteSpace(KeyUri);
+    public bool Configurado => !string.IsNullOrWhiteSpace(KeyUri);
 }
 
 public static class LlavesCompartidas
@@ -25,8 +29,8 @@ public static class LlavesCompartidas
     public const string NombreAplicacion = "Tiie";
 
     /// <summary>
-    /// Data Protection con las llaves de Storage cifradas con Key Vault cuando la sección está configurada
-    /// (docs/07#data-protection); si no, las llaves quedan en el perfil local del usuario.
+    /// Data Protection con llaves cifradas con Key Vault cuando la sección está configurada (docs/07#data-protection):
+    /// en Storage si hay <c>BlobUri</c> y, si no, en la base. Sin configurar, quedan en el perfil local del usuario.
     /// </summary>
     public static IDataProtectionBuilder AgregarLlavesCompartidas(this IServiceCollection services, IConfiguration configuration)
     {
@@ -36,9 +40,11 @@ public static class LlavesCompartidas
         {
             // En Azure, la identidad administrada del sitio; en una herramienta, la sesión de az del operador.
             var credencial = new DefaultAzureCredential();
-            dataProtection
-                .PersistKeysToAzureBlobStorage(new Uri(opciones.BlobUri!), credencial)
-                .ProtectKeysWithAzureKeyVault(new Uri(opciones.KeyUri!), credencial);
+            if (string.IsNullOrWhiteSpace(opciones.BlobUri))
+                dataProtection.PersistKeysToDbContext<TiieDbContext>();
+            else
+                dataProtection.PersistKeysToAzureBlobStorage(new Uri(opciones.BlobUri), credencial);
+            dataProtection.ProtectKeysWithAzureKeyVault(new Uri(opciones.KeyUri!), credencial);
         }
         return dataProtection;
     }

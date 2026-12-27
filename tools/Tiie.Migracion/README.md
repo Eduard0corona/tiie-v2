@@ -41,7 +41,9 @@ export DataProtection__KeyUri="https://kv-tiie-prod.vault.azure.net/keys/datapro
 az login   # la persona que migra necesita Storage Blob Data Contributor y Key Vault Crypto User
 ```
 
-Sin esas variables, `migrar` se niega a correr salvo con `--llaves-locales`.
+Si el sitio guarda sus llaves en la base, sin Storage ([ADR 0009](../../docs/adr/0009-llaves-de-data-protection-en-la-base.md)), define solo `DataProtection__KeyUri`. Quien migra necesita *Get*, *Wrap Key* y *Unwrap Key* sobre la llave.
+
+Sin `DataProtection__KeyUri`, `migrar` se niega a correr salvo con `--llaves-locales`.
 
 ## Qué hace en cada corrida
 

@@ -101,7 +101,7 @@ public static class ExtensionesSeguridad
             .Bind(configuration.GetSection(OpcionesDataProtection.Seccion))
             .Validate<IHostEnvironment>(
                 (o, env) => o.Configurado || env.IsDevelopment() || env.IsEnvironment(Entornos.Pruebas),
-                "Faltan DataProtection:BlobUri y DataProtection:KeyUri.")
+                "Falta DataProtection:KeyUri.")
             .ValidateOnStart();
         services.AgregarLlavesCompartidas(configuration);
     }
