@@ -280,5 +280,5 @@ La generación arranca la aplicación sin servirla. Por eso `Program.cs` no regi
 ## Opciones y arranque
 
 - Cada sección de configuración tiene su clase (`OpcionesAgenda`, `OpcionesSitio`, `OpcionesCorreo`, `OpcionesCaptcha`, `OpcionesDataProtection`) con `ValidateDataAnnotations()` y `ValidateOnStart()`.
-- En Development y QA, `ISembradorDesarrollo` crea catálogos de ejemplo y el administrador semilla si la base está vacía.
+- En Development y QA, `ISembradorDesarrollo` crea catálogos de ejemplo si la base está vacía y el administrador semilla si no existe, aunque ya haya administradores migrados sin contraseña.
 - `/salud` comprueba el `DbContext`; App Service lo usa como *health check* y el cambio de ranura espera a que responda 200.

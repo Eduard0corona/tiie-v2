@@ -18,22 +18,35 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up .NET Core
-        uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '11.x'
+          global-json-file: global.json
 
-      - name: Build with dotnet
-        run: dotnet build --configuration Release
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: src/Tiie.Web.Client/package-lock.json
 
-      - name: dotnet publish
-        run: dotnet publish -c Release -o "${{env.DOTNET_ROOT}}/myapp"
+      # Antes de publicar: dotnet publish incluye lo que la SPA deja en src/Tiie.Web/wwwroot.
+      - name: SPA
+        working-directory: src/Tiie.Web.Client
+        run: |
+          npm ci
+          npm run build
+
+      - name: Sitio publicado
+        run: dotnet publish src/Tiie.Web -c Release -o artifacts/sitio
+
+      - name: Comprobar que el paquete incluye la SPA
+        shell: bash
+        run: test -f artifacts/sitio/wwwroot/index.html
 
       - name: Upload artifact for deployment job
         uses: actions/upload-artifact@v4
         with:
           name: .net-app
-          path: ${{env.DOTNET_ROOT}}/myapp
+          path: artifacts/sitio
 
   deploy:
     runs-on: windows-latest

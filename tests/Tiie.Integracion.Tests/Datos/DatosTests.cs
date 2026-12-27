@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -11,6 +12,7 @@ using Tiie.Dominio.Citas;
 using Tiie.Dominio.Solicitantes;
 using Tiie.Infraestructura.Datos;
 using Tiie.Infraestructura.Datos.Semilla;
+using Tiie.Infraestructura.Identidad;
 using Tiie.Infraestructura.Llaves;
 using Tiie.Integracion.Tests.Infraestructura;
 
@@ -300,6 +302,21 @@ public sealed class DatosTests(FabricaTiie fabrica) : PruebaIntegracion(fabrica)
 
         otra.GetRequiredService<IDataProtectionProvider>().CreateProtector("prueba").Unprotect(protegido).ShouldBe("token");
         (await ConDbAsync(db => db.DataProtectionKeys.CountAsync())).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task El_sembrador_crea_su_administrador_aunque_ya_haya_administradores_migrados()
+    {
+        // Así quedan los administradores después de un ensayo de migración: con rol y sin contraseña.
+        await using var alcance = Fabrica.Services.CreateAsyncScope();
+        var usuarios = alcance.ServiceProvider.GetRequiredService<UserManager<Usuario>>();
+        var migrado = new Usuario { UserName = "migrado", Email = "migrado@tiie.test", Nombre = "Persona", ApellidoPaterno = "Migrada" };
+        (await usuarios.CreateAsync(migrado)).Succeeded.ShouldBeTrue();
+        (await usuarios.AddToRoleAsync(migrado, Roles.Administrador)).Succeeded.ShouldBeTrue();
+
+        await alcance.ServiceProvider.GetRequiredService<ISembradorDesarrollo>().SembrarAsync(CancellationToken.None);
+
+        (await ConDbAsync(db => db.Users.OrderBy(u => u.UserName).Select(u => u.UserName!).ToListAsync())).ShouldBe(["admin", "migrado"]);
     }
 
     [Fact]
