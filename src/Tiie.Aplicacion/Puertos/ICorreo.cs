@@ -1,15 +1,7 @@
 namespace Tiie.Aplicacion.Puertos;
 
-/// <summary>Archivo adjunto de un correo, por ejemplo el comprobante PDF.</summary>
-public sealed record AdjuntoCorreo(string Nombre, string TipoContenido, ReadOnlyMemory<byte> Contenido);
-
 /// <summary>Correo listo para enviar: un destinatario, versión HTML y versión de texto.</summary>
-public sealed record MensajeCorreo(
-    string Destinatario,
-    string Asunto,
-    string Html,
-    string Texto,
-    IReadOnlyList<AdjuntoCorreo>? Adjuntos = null);
+public sealed record MensajeCorreo(string Destinatario, string Asunto, string Html, string Texto);
 
 /// <summary>Envío de correo. Producción: Communication Services; desarrollo: archivos .eml.</summary>
 public interface ICorreo

@@ -54,12 +54,11 @@ internal static class AdminInformacionEndpoints
                 {
                     case null or "" or "JSON":
                         return TypedResults.Ok(await m.CitasAsync(filtro, ct));
-                    case "XLSX" or "PDF":
-                        var archivo = await m.ExportarAsync(filtro,
-                            formato.Equals("pdf", StringComparison.OrdinalIgnoreCase) ? Aplicacion.Reportes.FormatoReporte.Pdf : Aplicacion.Reportes.FormatoReporte.Xlsx, ct);
+                    case "XLSX":
+                        var archivo = await m.ExportarAsync(filtro, ct);
                         return TypedResults.File(archivo.Contenido, archivo.TipoContenido, archivo.Nombre);
                     default:
-                        return Errores.ErroresApi.Validacion(new Dictionary<string, string[]> { ["formato"] = ["Usa json, xlsx o pdf."] });
+                        return Errores.ErroresApi.Validacion(new Dictionary<string, string[]> { ["formato"] = ["Usa json o xlsx."] });
                 }
             })
             .WithTags("Administración · Reportes");

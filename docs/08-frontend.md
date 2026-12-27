@@ -84,8 +84,10 @@ Cada carpeta de característica tiene sus páginas (`PaginaAgenda.tsx`), sus hoo
 | `/` | Inicio: trámites, requisitos y sedes | Público |
 | `/agendar` | Asistente de reserva; el paso va en `?paso=sede\|fecha\|hora\|datos` | Público |
 | `/mi-cita` | Detalle, comprobante, cancelar, reprogramar; `?nueva=1` muestra «Tu cita quedó agendada»; sin cookie, «Consulta tu cita» explica cómo entrar con el enlace del correo | Cookie de cita |
+| `/comprobante` | Comprobante imprimible, sin el marco del sitio. No cuelga de `/mi-cita/`, porque el servidor atiende `/mi-cita/{token}` | Cookie de cita |
 | `/recuperar` | Recuperar el enlace por correo | Público |
 | `/aviso-de-privacidad` | Aviso integral | Público |
+| `/admin/citas/{citaId}/comprobante` | El mismo comprobante, para el personal | Personal + módulo |
 | `/admin/entrar` | Usuario, contraseña y código MFA | Anónimo |
 | `/admin/activar` | Definir contraseña desde la invitación | Anónimo con token |
 | `/admin/restablecer` | Nueva contraseña desde el correo | Anónimo con token |

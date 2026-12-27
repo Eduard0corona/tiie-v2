@@ -33,6 +33,12 @@ const trazos = {
     </>
   ),
   descargar: <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />,
+  imprimir: (
+    <>
+      <path d="M7 9V4h10v5M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2" />
+      <rect x="7" y="14" width="10" height="6" rx="1" />
+    </>
+  ),
   copiar: (
     <>
       <rect x="9" y="9" width="11" height="11" rx="2" />

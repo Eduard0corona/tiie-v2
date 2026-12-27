@@ -21,7 +21,7 @@ tiie-v2/
 ├─ src/
 │  ├─ Tiie.Dominio/            entidades y reglas de agenda; sin dependencias externas
 │  ├─ Tiie.Aplicacion/         casos de uso, puertos y procesos en segundo plano
-│  ├─ Tiie.Infraestructura/    EF Core, Identity, correo, PDF, captcha
+│  ├─ Tiie.Infraestructura/    EF Core, Identity, correo, Excel, captcha
 │  ├─ Tiie.Web/                host ASP.NET Core: API, autenticación y archivos de la SPA
 │  └─ Tiie.Web.Client/         aplicación React: sitio público y /admin
 ├─ tests/

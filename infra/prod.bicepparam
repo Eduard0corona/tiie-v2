@@ -9,8 +9,6 @@ param administradorSql = {
 param principalDespliegueObjectId = '<object-id-del-service-principal-de-github-actions>'
 param urlPublica = 'https://<dominio-publico>'
 param versionAvisoPrivacidad = '2026-01'
-// Pendiente de decidir (docs/01#preguntas-abiertas): Community solo aplica si la organización califica.
-param licenciaQuestPdf = 'Professional'
 param claveSitioCaptcha = '<clave-de-sitio-de-turnstile>'
 param dominioCorreo = 'tarjetainteligentesinaloa.org.mx'
 param correoAlertas = '<correo-del-equipo>'

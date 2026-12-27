@@ -41,7 +41,7 @@ public static class MatrizPermisos
         ["POST /api/admin/citas/{citaId:int}/cancelacion"] = P,
         ["POST /api/admin/citas/{citaId:int}/reprogramacion"] = P,
         ["POST /api/admin/citas/{citaId:int}/reenvio"] = P,
-        ["GET /api/admin/citas/{citaId:int}/comprobante.pdf"] = P,
+        ["GET /api/admin/citas/{citaId:int}/comprobante"] = P,
         ["GET /api/admin/ofertas/{ofertaId:int}/cupos"] = P,
 
         // Catálogos

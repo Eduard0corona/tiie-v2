@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Tiie.Aplicacion.Bitacora;
 using Tiie.Aplicacion.Comun;
+using Tiie.Aplicacion.MiCita;
 using Tiie.Aplicacion.Puertos;
 using Tiie.Aplicacion.Reloj;
 using Tiie.Aplicacion.Reservas;
@@ -48,6 +49,19 @@ public sealed record CitaRegistrada(int CitaId, string Folio);
 
 public sealed record EstadoResultante(EstadoCita Estado);
 
+public sealed record SolicitanteComprobante(string NombreCompleto, string Curp);
+
+/// <summary>Lo que muestra el comprobante imprimible; <c>DetalleMiCita</c> tiene los mismos campos.</summary>
+public sealed record ComprobanteCita(
+    string Folio,
+    string? FolioAnterior,
+    EstadoCita Estado,
+    DateOnly Fecha,
+    TimeOnly Hora,
+    ModuloMiCita Modulo,
+    TramiteMiCita Tramite,
+    SolicitanteComprobante Solicitante);
+
 /// <summary>Operación diaria del personal sobre las citas de sus módulos (RF-09, RF-10, RF-11).</summary>
 public sealed class CitasPersonalManejador(
     ITiieDb db,
@@ -56,7 +70,6 @@ public sealed class CitasPersonalManejador(
     RelojAgenda reloj,
     CrearCitaManejador crear,
     OperacionesCita operaciones,
-    IGeneradorPdf pdf,
     IUsuariosLectura usuarios,
     RegistroAuditoria auditoria)
 {
@@ -240,10 +253,15 @@ public sealed class CitasPersonalManejador(
         await auditoria.RegistrarAsync("Cita.Reenviar", Entidad, Id(citaId), null, null, ct);
     }
 
-    public async Task<(byte[] Contenido, string Folio)> ComprobanteAsync(int citaId, CancellationToken ct)
+    /// <summary>Datos del comprobante que el personal imprime y entrega; la CURP va enmascarada (RF-04).</summary>
+    public async Task<ComprobanteCita> ComprobanteAsync(int citaId, CancellationToken ct)
     {
-        var cita = await ExigirCitaAsync(citaId, ct);
-        return (pdf.Comprobante(cita), cita.Folio);
+        var c = await ExigirCitaAsync(citaId, ct);
+        return new ComprobanteCita(
+            c.Folio, c.FolioAnterior, c.Estado, c.Fecha, c.Hora,
+            new ModuloMiCita(c.Modulo, c.Direccion, c.Municipio, c.HorarioAtencion, c.Latitud, c.Longitud),
+            new TramiteMiCita(c.Tramite, c.Costo, c.Notas, c.NotasSede, c.Requisitos),
+            new SolicitanteComprobante(c.NombreCompleto, Enmascarar.Curp(c.Curp)));
     }
 
     /// <summary>La cita debe existir y ser de un módulo del usuario; si no, 404.</summary>

@@ -7,6 +7,7 @@ using Tiie.Aplicacion.Seguridad;
 using Tiie.Dominio.Citas;
 using Tiie.Dominio.Errores;
 using Tiie.Dominio.Notificaciones;
+using Tiie.Dominio.Privacidad;
 using Tiie.Integracion.Tests.Infraestructura;
 
 namespace Tiie.Integracion.Tests.Panel;
@@ -238,12 +239,16 @@ public sealed class CitasPanelTests(FabricaTiie fabrica) : PruebaIntegracion(fab
         var porCurp = await propio.Http.GetFromJsonAsync<ListaPaginada<CitaListado>>($"/api/admin/citas?busqueda={GeneradorCurp.Valida(1).ToLowerInvariant()}", ClienteTiie.Json);
         var desdeOtro = await ajeno.Http.GetFromJsonAsync<ListaPaginada<CitaListado>>($"/api/admin/citas?busqueda={folio}", ClienteTiie.Json);
 
+        var comprobante = await propio.Http.GetFromJsonAsync<ComprobanteCita>($"/api/admin/citas/{citaId}/comprobante", ClienteTiie.Json);
+        comprobante!.Folio.ShouldBe(folio);
+        comprobante.Solicitante.Curp.ShouldBe(Enmascarar.Curp(GeneradorCurp.Valida(1)));
+
         porFolio!.Elementos.Single().CitaId.ShouldBe(citaId);
         porCurp!.Total.ShouldBe(1);
         desdeOtro!.Total.ShouldBe(0);
         (await ajeno.GetAsync($"/api/admin/citas/{citaId}")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await ajeno.PostAsync($"/api/admin/citas/{citaId}/cancelacion", new { motivo = "x" })).StatusCode.ShouldBe(HttpStatusCode.NotFound);
-        (await ajeno.GetAsync($"/api/admin/citas/{citaId}/comprobante.pdf")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await ajeno.GetAsync($"/api/admin/citas/{citaId}/comprobante")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await ajeno.GetAsync($"/api/admin/ofertas/{oferta.OfertaId}/cupos")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await ajeno.GetAsync($"/api/admin/agenda?moduloId={oferta.ModuloId}")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }

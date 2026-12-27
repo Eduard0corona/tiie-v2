@@ -54,8 +54,8 @@
 ### RF-04 · Confirmación y comprobante
 
 - La confirmación muestra folio, fecha, hora, sede, dirección, trámite, requisitos y notas.
-- El comprobante PDF se descarga desde la confirmación y desde Mi cita y contiene la misma información.
-- El correo de confirmación incluye el enlace privado y el PDF adjunto.
+- El comprobante es una página HTML para imprimir. Se abre desde la confirmación y desde Mi cita y contiene la misma información.
+- El correo de confirmación incluye el enlace privado, desde donde se imprime el comprobante. No lleva adjuntos.
 - Si el envío del correo falla, la cita no se revierte y la persona no ve un error; el correo se reintenta ([10](10-notificaciones-y-procesos.md)).
 
 ### RF-05 · Mi cita: consultar, cancelar y reprogramar
@@ -132,7 +132,7 @@
 ### RF-17 · Reportes
 
 - Filtros: rango de fechas inclusivo, módulo, tipo de trámite y estado.
-- Exporta a Excel y PDF con las mismas filas que la pantalla.
+- Descarga en Excel e impresión desde el navegador, con las mismas filas que la consulta.
 - Un supervisor solo ve sus módulos.
 
 ### RF-18 · Tablero

@@ -10,7 +10,6 @@ param administradorSql = {
 param principalDespliegueObjectId = '<object-id-del-service-principal-de-github-actions>'
 param urlPublica = 'https://app-tiie-qa.azurewebsites.net'
 param versionAvisoPrivacidad = '2026-01'
-param licenciaQuestPdf = 'Community'
 param claveSitioCaptcha = '<clave-de-sitio-de-turnstile-de-qa>'
 param destinatariosPermitidos = [
   '<correo-del-equipo>'

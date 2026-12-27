@@ -33,10 +33,6 @@ param urlPublica string
 @description('Versión vigente del aviso de privacidad (Sitio:VersionAvisoPrivacidad).')
 param versionAvisoPrivacidad string
 
-@description('Licencia de QuestPDF: Community, Professional o Enterprise. Ver docs/01#preguntas-abiertas.')
-@allowed(['Community', 'Professional', 'Enterprise'])
-param licenciaQuestPdf string
-
 @description('Clave pública de Turnstile. La secreta se guarda a mano en Key Vault como captcha-clave-secreta.')
 param claveSitioCaptcha string
 
@@ -184,7 +180,6 @@ module sitio 'modulos/sitio.bicep' = {
       DataProtection__BlobUri: almacenamiento.outputs.blobLlavesUri
       // Usar una salida de llaves hace esperar a sus roles: las referencias a Key Vault se resuelven al arrancar.
       DataProtection__KeyUri: llaves.outputs.llaveDataProtectionUri
-      Documentos__LicenciaQuestPdf: licenciaQuestPdf
       APPLICATIONINSIGHTS_CONNECTION_STRING: monitoreo.outputs.cadenaAppInsights
     }
     configuracionQa: esProduccion

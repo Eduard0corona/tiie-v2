@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { api, datos } from '@/api/cliente';
 import type { components } from '@/api/esquema';
 import { Alerta } from '@/components/ui/Alerta';
@@ -33,22 +34,23 @@ interface ConsultaReporte {
   estado?: EstadoCita | undefined;
 }
 
-/** Enlace de descarga con los mismos filtros que la tabla; el servidor arma el archivo. */
-export function urlDescarga(consulta: ConsultaReporte, formato: 'xlsx' | 'pdf'): string {
+/** Enlace del Excel con los mismos filtros que la tabla; el servidor arma el archivo. */
+export function urlDescarga(consulta: ConsultaReporte): string {
   const parametros = new URLSearchParams({ desde: consulta.desde, hasta: consulta.hasta });
   if (consulta.moduloId) parametros.set('moduloId', String(consulta.moduloId));
   if (consulta.tipoTramiteId) parametros.set('tipoTramiteId', String(consulta.tipoTramiteId));
   if (consulta.estado) parametros.set('estado', consulta.estado);
-  parametros.set('formato', formato);
+  parametros.set('formato', 'xlsx');
   return `/api/admin/reportes/citas?${parametros.toString()}`;
 }
 
-/** Reporte de citas por rango, módulo, trámite y estado, con descarga en Excel y PDF (RF-17). */
+/** Reporte de citas por rango, módulo, trámite y estado, con descarga en Excel e impresión (RF-17). */
 export function PaginaReportes() {
   const { filtros, aplicar, firma } = useFiltrosUrl(FILTROS);
   const modulos = useModulosAdmin();
   const tipos = useTiposTramiteAdmin();
   const [pagina, setPagina] = useState(1);
+  const [imprimiendo, setImprimiendo] = useState(false);
   const hoy = hoyLocal();
   const consulta: ConsultaReporte = {
     desde: esFechaIso(filtros.desde) ? filtros.desde : inicioDeMes(hoy),
@@ -66,19 +68,43 @@ export function PaginaReportes() {
   });
 
   const filas = reporte.data?.filas ?? [];
-  const visibles = filas.slice((pagina - 1) * FILAS_POR_PAGINA, pagina * FILAS_POR_PAGINA);
+  // Al imprimir salen todas las filas, no solo la página que se ve.
+  const visibles = imprimiendo
+    ? filas
+    : filas.slice((pagina - 1) * FILAS_POR_PAGINA, pagina * FILAS_POR_PAGINA);
   const total = reporte.data?.totales.reduce((suma, t) => suma + t.citas, 0) ?? 0;
 
+  // En algunos celulares window.print() no espera a que se cierre el diálogo: se restaura con el evento.
+  useEffect(() => {
+    const alTerminar = () => setImprimiendo(false);
+    window.addEventListener('afterprint', alTerminar);
+    return () => window.removeEventListener('afterprint', alTerminar);
+  }, []);
+  const imprimir = () => {
+    flushSync(() => setImprimiendo(true));
+    window.print();
+  };
+
+  const filtrosAplicados = [
+    `Del ${formatearFechaCorta(consulta.desde)} al ${formatearFechaCorta(consulta.hasta)}`,
+    modulos.data?.find((m) => m.moduloId === consulta.moduloId)?.nombre,
+    tipos.data?.find((t) => t.tipoTramiteId === consulta.tipoTramiteId)?.nombre,
+    consulta.estado && TEXTO_ESTADO[consulta.estado],
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
   return (
-    <section className="flex flex-col gap-4">
+    <section className="flex flex-col gap-4 print:block">
       <EncabezadoPagina
         titulo="Reportes"
-        descripcion="Citas por rango de fechas, módulo, trámite y estado, con exportación a Excel y PDF."
+        descripcion="Citas por rango de fechas, módulo, trámite y estado, con descarga en Excel e impresión."
       />
+      <p className="hidden print:block">{filtrosAplicados}</p>
       <form
         key={`${firma}|${modulos.isSuccess}|${tipos.isSuccess}`}
         aria-label="Filtros del reporte"
-        className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 sm:grid-cols-2 lg:grid-cols-3"
+        className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 sm:grid-cols-2 lg:grid-cols-3 print:hidden"
         onSubmit={(e) => {
           e.preventDefault();
           setPagina(1);
@@ -123,13 +149,13 @@ export function PaginaReportes() {
       </form>
 
       {rangoValido && (
-        <div className="flex flex-wrap gap-2">
-          <a href={urlDescarga(consulta, 'xlsx')} className={estiloBoton({ variante: 'secundario' })}>
+        <div className="flex flex-wrap gap-2 print:hidden">
+          <a href={urlDescarga(consulta)} className={estiloBoton({ variante: 'secundario' })}>
             Descargar Excel
           </a>
-          <a href={urlDescarga(consulta, 'pdf')} className={estiloBoton({ variante: 'secundario' })}>
-            Descargar PDF
-          </a>
+          <Boton variante="secundario" disabled={filas.length === 0} onClick={imprimir}>
+            Imprimir
+          </Boton>
         </div>
       )}
 
@@ -139,8 +165,8 @@ export function PaginaReportes() {
         <>
           {reporte.data.truncado && (
             <Alerta tono="info" titulo="El reporte llegó al límite de filas.">
-              Se incluyen las primeras {filas.length.toLocaleString('es-MX')} citas, también en los archivos.
-              Acota las fechas o los filtros para ver el resto.
+              Se incluyen las primeras {filas.length.toLocaleString('es-MX')} citas, también en el Excel y al
+              imprimir. Acota las fechas o los filtros para ver el resto.
             </Alerta>
           )}
           <div className="flex flex-col gap-2">
@@ -203,12 +229,14 @@ export function PaginaReportes() {
                   ))}
                 </tbody>
               </TablaDesplazable>
-              <Paginacion
-                pagina={pagina}
-                tamano={FILAS_POR_PAGINA}
-                total={filas.length}
-                alCambiar={setPagina}
-              />
+              <div className="print:hidden">
+                <Paginacion
+                  pagina={pagina}
+                  tamano={FILAS_POR_PAGINA}
+                  total={filas.length}
+                  alCambiar={setPagina}
+                />
+              </div>
             </>
           )}
         </>

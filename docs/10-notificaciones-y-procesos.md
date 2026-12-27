@@ -4,15 +4,15 @@ Los correos al ciudadano nunca se envían dentro de una petición: se guardan en
 
 ## Tipos de notificación
 
-| Tipo | Valor | Se encola cuando | Asunto | Enlace a Mi cita | PDF adjunto |
-| --- | --- | --- | --- | --- | --- |
-| Confirmación | 1 | Se crea una cita con correo (web o ventanilla) | «Tu cita para la TIIE: {fecha} a las {hora}» | Sí | Sí |
-| Recordatorio | 2 | 09:00 del día anterior (RN-14) | «Mañana es tu cita para la TIIE» | Sí | No |
-| Cancelación | 3 | El ciudadano o el personal cancela | «Tu cita {folio} fue cancelada» | No; enlace para agendar de nuevo | No |
-| Reprogramación | 4 | Se reprograma (RN-17) | «Tu cita cambió: {fecha} a las {hora}» | Sí, de la cita nueva | Sí |
-| Enlace de recuperación | 5 | El ciudadano lo pide (RF-06) | «Enlace para consultar tu cita» | Sí | No |
-| Cierre por bloqueo | 6 | El personal cancela citas afectadas por un bloqueo | «Tu cita fue cancelada por cierre del módulo» | No; enlace para agendar de nuevo | No |
-| Aviso de migración | 7 | Migración de citas futuras ([14](14-migracion-de-datos.md)) | «Tu cita sigue vigente: este es tu nuevo enlace» | Sí | Sí |
+| Tipo | Valor | Se encola cuando | Asunto | Enlace a Mi cita |
+| --- | --- | --- | --- | --- |
+| Confirmación | 1 | Se crea una cita con correo (web o ventanilla) | «Tu cita para la TIIE: {fecha} a las {hora}» | Sí |
+| Recordatorio | 2 | 09:00 del día anterior (RN-14) | «Mañana es tu cita para la TIIE» | Sí |
+| Cancelación | 3 | El ciudadano o el personal cancela | «Tu cita {folio} fue cancelada» | No; enlace para agendar de nuevo |
+| Reprogramación | 4 | Se reprograma (RN-17) | «Tu cita cambió: {fecha} a las {hora}» | Sí, de la cita nueva |
+| Enlace de recuperación | 5 | El ciudadano lo pide (RF-06) | «Enlace para consultar tu cita» | Sí |
+| Cierre por bloqueo | 6 | El personal cancela citas afectadas por un bloqueo | «Tu cita fue cancelada por cierre del módulo» | No; enlace para agendar de nuevo |
+| Aviso de migración | 7 | Migración de citas futuras ([14](14-migracion-de-datos.md)) | «Tu cita sigue vigente: este es tu nuevo enlace» | Sí |
 
 Los correos al personal (invitación y restablecimiento de contraseña) no pasan por esta tabla: se envían en el momento ([07](07-autenticacion-y-autorizacion.md#activación-y-restablecimiento)).
 
@@ -29,7 +29,7 @@ Los correos al personal (invitación y restablecimiento de contraseña) no pasan
 - Proveedor en producción: Azure Communication Services Email, autenticado con la identidad administrada del sitio. Remitente de un dominio verificado con SPF y DKIM.
 - En desarrollo, `CorreoArchivo` escribe archivos `.eml` en `artifacts/correos/`.
 - En QA, `Correo:DestinatariosPermitidos` limita los envíos a una lista; los demás se marcan como enviados sin salir.
-- El PDF adjunto se genera al momento del envío con los datos vigentes de la cita.
+- Los correos no llevan adjuntos: el comprobante se imprime desde Mi cita, con los datos vigentes.
 - El enlace se arma con `{Sitio:UrlPublica}/mi-cita/{token}`, recuperando el token con `IDataProtector.Unprotect(TokenProtegido)`.
 - Antes de enviar una Confirmación o un Recordatorio se revisa que la cita siga Agendada; si no, la notificación queda Descartada sin enviarse.
 

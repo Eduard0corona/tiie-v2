@@ -31,37 +31,25 @@ public sealed class CorreoArchivo(
     private string Componer(MensajeCorreo mensaje, DateTimeOffset fecha)
     {
         var limite = $"tiie-{Guid.NewGuid():N}";
-        var alternativo = $"alt-{Guid.NewGuid():N}";
         var sb = new StringBuilder();
         sb.Append("From: ").Append(Codificar(opciones.Value.NombreRemitente)).Append(" <").Append(opciones.Value.Remitente).Append(">\r\n");
         sb.Append("To: ").Append(mensaje.Destinatario).Append("\r\n");
         sb.Append("Subject: ").Append(Codificar(mensaje.Asunto)).Append("\r\n");
         sb.Append("Date: ").Append(fecha.ToString("r", CultureInfo.InvariantCulture)).Append("\r\n");
         sb.Append("MIME-Version: 1.0\r\n");
-        sb.Append("Content-Type: multipart/mixed; boundary=\"").Append(limite).Append("\"\r\n\r\n");
+        sb.Append("Content-Type: multipart/alternative; boundary=\"").Append(limite).Append("\"\r\n\r\n");
 
-        sb.Append("--").Append(limite).Append("\r\n");
-        sb.Append("Content-Type: multipart/alternative; boundary=\"").Append(alternativo).Append("\"\r\n\r\n");
-        Parte(sb, alternativo, "text/plain; charset=utf-8", Encoding.UTF8.GetBytes(mensaje.Texto));
-        Parte(sb, alternativo, "text/html; charset=utf-8", Encoding.UTF8.GetBytes(mensaje.Html));
-        sb.Append("--").Append(alternativo).Append("--\r\n");
-
-        foreach (var adjunto in mensaje.Adjuntos ?? [])
-        {
-            Parte(sb, limite, $"{adjunto.TipoContenido}; name=\"{adjunto.Nombre}\"", adjunto.Contenido.ToArray(),
-                $"Content-Disposition: attachment; filename=\"{adjunto.Nombre}\"\r\n");
-        }
+        Parte(sb, limite, "text/plain; charset=utf-8", Encoding.UTF8.GetBytes(mensaje.Texto));
+        Parte(sb, limite, "text/html; charset=utf-8", Encoding.UTF8.GetBytes(mensaje.Html));
         sb.Append("--").Append(limite).Append("--\r\n");
         return sb.ToString();
     }
 
-    private static void Parte(StringBuilder sb, string limite, string tipo, byte[] contenido, string? encabezadoExtra = null)
+    private static void Parte(StringBuilder sb, string limite, string tipo, byte[] contenido)
     {
         sb.Append("--").Append(limite).Append("\r\n");
         sb.Append("Content-Type: ").Append(tipo).Append("\r\n");
         sb.Append("Content-Transfer-Encoding: base64\r\n");
-        if (encabezadoExtra is not null)
-            sb.Append(encabezadoExtra);
         sb.Append("\r\n");
         sb.Append(Convert.ToBase64String(contenido, Base64FormattingOptions.InsertLineBreaks)).Append("\r\n\r\n");
     }

@@ -43,8 +43,22 @@ export const rutas: RouteObject[] = [
         ],
       },
       {
+        // Sin el marco del sitio, para imprimirse sola. No es /mi-cita/…: el servidor la tomaría por un token.
+        path: 'comprobante',
+        lazy: async () => ({
+          Component: (await import('@/features/publico/mi-cita/PaginaComprobante')).PaginaComprobante,
+        }),
+      },
+      {
         path: 'admin',
         children: [
+          {
+            path: 'citas/:citaId/comprobante',
+            lazy: async () => ({
+              Component: (await import('@/features/admin/citas/PaginaComprobanteAdmin'))
+                .PaginaComprobanteAdmin,
+            }),
+          },
           {
             lazy: async () => ({
               Component: (await import('@/features/admin/sesion/LayoutAcceso')).LayoutAcceso,

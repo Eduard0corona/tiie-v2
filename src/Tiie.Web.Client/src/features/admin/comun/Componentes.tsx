@@ -272,8 +272,8 @@ export function DialogoConfirmar({
 export function TablaDesplazable({ etiqueta, children }: { etiqueta: string; children: ReactNode }) {
   return (
     // relative: el texto sr-only de los encabezados es absoluto y, sin esto, se sale del desplazamiento en celular.
-    <div className="relative overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-      <table className="w-full min-w-[40rem] border-collapse text-left text-sm [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-slate-50/80">
+    <div className="relative overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm print:overflow-visible print:border-0 print:shadow-none">
+      <table className="w-full min-w-[40rem] border-collapse text-left text-sm print:min-w-0 print:text-xs [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-slate-50/80">
         <caption className="sr-only">{etiqueta}</caption>
         {children}
       </table>

@@ -553,48 +553,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/mi-cita/comprobante.pdf": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Error como Problem Details con codigo. */
-                default: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemaApi"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/mi-cita/cancelacion": {
         parameters: {
             query?: never;
@@ -1683,7 +1641,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/admin/citas/{citaId}/comprobante.pdf": {
+    "/api/admin/citas/{citaId}/comprobante": {
         parameters: {
             query?: never;
             header?: never;
@@ -1706,7 +1664,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ComprobanteCita"];
+                    };
                 };
                 /** @description Error como Problem Details con codigo. */
                 default: {
@@ -3367,6 +3327,17 @@ export interface components {
         };
         /** @enum {string} */
         CodigoError: "SolicitudInvalida" | "NoAutenticado" | "CredencialesInvalidas" | "CodigoMfaInvalido" | "Prohibido" | "MfaRequerido" | "NoEncontrado" | "SinCupo" | "YaTieneCita" | "Conflicto" | "Validacion" | "CaptchaInvalido" | "FueraDeVentana" | "CupoCerrado" | "OfertaInactiva" | "CitaNoModificable" | "EnlaceInvalido" | "TokenInvalido" | "CuentaBloqueada" | "DemasiadasSolicitudes" | "ErrorInterno" | "CorreoNoDisponible";
+        ComprobanteCita: {
+            folio: string;
+            folioAnterior: null | string;
+            estado: components["schemas"]["EstadoCita"];
+            /** Format: date */
+            fecha: string;
+            hora: string;
+            modulo: components["schemas"]["ModuloMiCita"];
+            tramite: components["schemas"]["TramiteMiCita"];
+            solicitante: components["schemas"]["SolicitanteComprobante"];
+        };
         ConfiguracionPublica: {
             claveSitioCaptcha: string;
             versionAvisoPrivacidad: string;
@@ -3887,6 +3858,10 @@ export interface components {
             rol: null | string;
             modulos: components["schemas"]["ModuloAsignado"][];
             mfaActivo: boolean;
+        };
+        SolicitanteComprobante: {
+            nombreCompleto: string;
+            curp: string;
         };
         SolicitanteMiCita: {
             nombreCompleto: string;

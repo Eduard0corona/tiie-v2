@@ -29,13 +29,13 @@ ASP.NET Core 10 con minimal APIs, organizado por característica. Las reglas viv
 | --- | --- |
 | `Tiie.Dominio` | Ninguno |
 | `Tiie.Aplicacion` | `Microsoft.EntityFrameworkCore.Relational`, `FluentValidation`, `Microsoft.Extensions.Hosting.Abstractions`, `Microsoft.Extensions.Options.ConfigurationExtensions` y `.DataAnnotations` (opciones validadas al iniciar) |
-| `Tiie.Infraestructura` | `Microsoft.EntityFrameworkCore.SqlServer`, `Microsoft.AspNetCore.Identity.EntityFrameworkCore`, `Azure.Identity`, `Azure.Communication.Email`, `QuestPDF`, `ClosedXML`, `Azure.Extensions.AspNetCore.DataProtection.Blobs`, `Azure.Extensions.AspNetCore.DataProtection.Keys`, `Microsoft.AspNetCore.DataProtection.EntityFrameworkCore` |
+| `Tiie.Infraestructura` | `Microsoft.EntityFrameworkCore.SqlServer`, `Microsoft.AspNetCore.Identity.EntityFrameworkCore`, `Azure.Identity`, `Azure.Communication.Email`, `ClosedXML`, `Azure.Extensions.AspNetCore.DataProtection.Blobs`, `Azure.Extensions.AspNetCore.DataProtection.Keys`, `Microsoft.AspNetCore.DataProtection.EntityFrameworkCore` |
 | `Tiie.Web` | `Microsoft.AspNetCore.OpenApi`, `Microsoft.Extensions.ApiDescription.Server`, `Azure.Monitor.OpenTelemetry.AspNetCore`, `Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore` |
 | Pruebas | `xunit.v3` (con Microsoft.Testing.Platform, ver `global.json`), `Shouldly`, `Microsoft.AspNetCore.Mvc.Testing`, `Testcontainers.MsSql`, `Respawn`, `Microsoft.Extensions.TimeProvider.Testing`. Las reglas de arquitectura revisan las referencias de cada ensamblado con reflexión, sin `NetArchTest` |
 
 `Directory.Packages.props` también fija dependencias transitivas con avisos de seguridad (`CentralPackageTransitivePinningEnabled`), por ejemplo `System.Security.Cryptography.Pkcs`, que `Microsoft.Data.SqlClient` trae en una versión vulnerable.
 
-QuestPDF exige licencia según el tipo y tamaño de la organización: validarla antes de la Fase 2. Si no procede, el comprobante se genera como página imprimible en React y el correo lleva solo el enlace.
+El sitio no genera PDF. El comprobante y los reportes se imprimen desde páginas de React con estilos de impresión, y el navegador puede guardarlos como PDF. Así no hace falta una librería con licencia ni enviar adjuntos por correo.
 
 ## Estructura
 
@@ -48,7 +48,7 @@ src/
 │  ├─ Catalogos/         Modulo, TipoTramite, Requisito, Municipio, NivelEscolar
 │  └─ Errores/           ReglaNegocioException, CodigoError
 ├─ Tiie.Aplicacion/
-│  ├─ Puertos/           ITiieDb, ICorreo, IGeneradorPdf, IGeneradorExcel, ICaptcha, ITokensCita
+│  ├─ Puertos/           ITiieDb, ICorreo, IGeneradorExcel, ICaptcha, ITokensCita
 │  ├─ Reloj/             RelojAgenda
 │  ├─ Publico/           ConsultarDisponibilidad, ConsultarCupos, ConsultarCatalogoPublico
 │  ├─ Reservas/          CrearCita, RecuperarEnlace
@@ -64,7 +64,7 @@ src/
 │  ├─ Datos/             TiieDbContext, Configuraciones/, Migraciones/, Interceptores/, Semilla/
 │  ├─ Identidad/         Usuario, Rol, FabricaClaimsUsuario, ValidadorContrasenasComunes
 │  ├─ Correo/            CorreoAcs, CorreoArchivo, Plantillas/
-│  ├─ Documentos/        ComprobantePdf, ReporteExcel
+│  ├─ Documentos/        GeneradorExcel
 │  └─ Captcha/           CaptchaTurnstile
 └─ Tiie.Web/
    ├─ Program.cs

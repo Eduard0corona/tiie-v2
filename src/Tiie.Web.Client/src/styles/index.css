@@ -192,3 +192,9 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Comprobante y reportes impresos. */
+@page {
+  size: letter;
+  margin: 1.5cm;
+}

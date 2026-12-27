@@ -52,11 +52,8 @@ internal static class AdminCitasEndpoints
                 return TypedResults.Accepted((string?)null);
             });
 
-        citas.MapGet("/citas/{citaId:int}/comprobante.pdf", async (int citaId, CitasPersonalManejador m, CancellationToken ct) =>
-            {
-                var (contenido, folio) = await m.ComprobanteAsync(citaId, ct);
-                return TypedResults.File(contenido, "application/pdf", $"comprobante-{folio}.pdf");
-            });
+        citas.MapGet("/citas/{citaId:int}/comprobante", async (int citaId, CitasPersonalManejador m, CancellationToken ct) =>
+            TypedResults.Ok(await m.ComprobanteAsync(citaId, ct)));
 
         citas.MapGet("/ofertas/{ofertaId:int}/cupos", async (int ofertaId, DateOnly? desde, DateOnly? hasta, CuposManejador m, CancellationToken ct) =>
             TypedResults.Ok(await m.ListarAsync(ofertaId, desde, hasta, ct)));

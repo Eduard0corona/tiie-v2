@@ -192,11 +192,11 @@ public sealed class ReportesPanelTests(FabricaTiie fabrica) : PruebaIntegracion(
         var excel = await supervisor.GetAsync("/api/admin/reportes/citas?desde=2026-12-01&hasta=2026-12-31&formato=xlsx");
         var pdf = await supervisor.GetAsync("/api/admin/reportes/citas?desde=2026-12-01&hasta=2026-12-31&formato=pdf");
 
+        pdf.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
         reporte!.Filas.Select(f => f.Fecha).ShouldBe([new DateOnly(2026, 12, 2), new DateOnly(2026, 12, 31)]);
         reporte.Totales.Single().ShouldBe(new TotalEstado(EstadoCita.Agendada, 2));
         excel.Content.Headers.ContentType!.MediaType.ShouldBe("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
         (await excel.Content.ReadAsByteArrayAsync())[..2].ShouldBe("PK"u8.ToArray());
-        System.Text.Encoding.ASCII.GetString((await pdf.Content.ReadAsByteArrayAsync())[..5]).ShouldBe("%PDF-");
     }
 
     [Fact]

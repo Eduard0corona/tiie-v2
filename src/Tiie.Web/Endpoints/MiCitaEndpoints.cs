@@ -39,12 +39,6 @@ public static class MiCitaEndpoints
         g.MapGet("", async (ClaimsPrincipal principal, MiCitaManejador m, CancellationToken ct) =>
             TypedResults.Ok(await m.ConsultarAsync(AccesoCita.CitaId(principal), ct)));
 
-        g.MapGet("/comprobante.pdf", async (ClaimsPrincipal principal, MiCitaManejador m, CancellationToken ct) =>
-            {
-                var (contenido, folio) = await m.ComprobanteAsync(AccesoCita.CitaId(principal), ct);
-                return TypedResults.File(contenido, "application/pdf", $"comprobante-{folio}.pdf");
-            });
-
         g.MapPost("/cancelacion", async (SolicitudCancelacionMiCita solicitud, ClaimsPrincipal principal,
                 MiCitaManejador m, CancellationToken ct) =>
             TypedResults.Ok(await m.CancelarAsync(AccesoCita.CitaId(principal), solicitud.Motivo, ct)));

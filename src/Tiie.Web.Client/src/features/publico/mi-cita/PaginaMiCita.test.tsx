@@ -13,14 +13,36 @@ describe('Mi cita', () => {
     expect(screen.getByText('261103-1000042')).toBeInTheDocument();
     expect(screen.getByText('jueves 12 de noviembre de 2026')).toBeInTheDocument();
     expect(screen.getByText('CURP GOMA************A5')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Descargar comprobante (PDF)' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Imprimir comprobante' })).toHaveAttribute(
       'href',
-      '/api/mi-cita/comprobante.pdf',
+      '/comprobante',
     );
     expect(screen.getByRole('link', { name: /Cómo llegar a Módulo Culiacán Centro/ })).toHaveAttribute(
       'href',
       'https://www.google.com/maps/search/?api=1&query=24.8,-107.39',
     );
+  });
+
+  it('el comprobante se muestra sin el marco del sitio y se imprime', async () => {
+    const imprimir = vi.spyOn(window, 'print').mockImplementation(() => undefined);
+    servidor.use(publico.miCita(() => detalleMiCita()));
+    const { usuario } = renderizarRuta('/comprobante');
+
+    expect(await screen.findByRole('heading', { name: 'Comprobante de cita' })).toBeInTheDocument();
+    expect(screen.getByText('261103-1000042')).toBeInTheDocument();
+    expect(screen.getByText('CURP impresa.')).toBeInTheDocument();
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+    expect(document.title).toBe('Comprobante 261103-1000042');
+
+    await usuario.click(screen.getByRole('button', { name: 'Imprimir' }));
+    expect(imprimir).toHaveBeenCalledOnce();
+  });
+
+  it('el comprobante sin cookie lleva a Mi cita', async () => {
+    servidor.use(publico.miCita(() => problema(401, 'NoAutenticado')));
+    renderizarRuta('/comprobante');
+
+    expect(await screen.findByRole('heading', { name: 'Consulta tu cita' })).toBeInTheDocument();
   });
 
   it('cancela tras confirmar en el diálogo y envía el motivo', async () => {
@@ -97,7 +119,7 @@ describe('Mi cita', () => {
     await usuario.click(screen.getByRole('button', { name: 'Confirmar el cambio' }));
 
     expect(
-      await screen.findByText('Tu cita cambió. Te enviamos un correo con el comprobante nuevo.'),
+      await screen.findByText('Tu cita cambió. Te enviamos un correo con el enlace nuevo.'),
     ).toBeInTheDocument();
     expect(cupoEnviado).toBe(81235);
     expect(screen.getByText('261105-1000050')).toBeInTheDocument();

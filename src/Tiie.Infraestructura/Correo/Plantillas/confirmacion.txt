@@ -11,10 +11,10 @@ Trámite: {{Tramite}}
 Lleva estos requisitos:
 {{Requisitos}}
 
-Ver, cancelar o cambiar tu cita (hasta el día anterior):
+Ver tu cita, imprimir el comprobante y cancelarla o cambiarla (hasta el día anterior):
 {{Enlace}}
 
-El comprobante va adjunto en PDF. No compartas este enlace: da acceso a tu cita.
+No compartas este enlace: da acceso a tu cita.
 
 --
 Aviso de privacidad simplificado: tus datos se usan solo para agendar y atender tu cita del trámite de la TIIE y para avisarte sobre ella. Consulta el aviso integral en {{AvisoPrivacidad}}

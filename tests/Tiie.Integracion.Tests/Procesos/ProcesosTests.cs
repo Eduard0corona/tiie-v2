@@ -38,7 +38,7 @@ public sealed partial class ProcesosTests(FabricaTiie fabrica) : PruebaIntegraci
         ConDbAsync(db => db.Notificaciones.AsNoTracking().SingleAsync(n => n.Tipo == tipo));
 
     [Fact]
-    public async Task RF04_la_confirmacion_sale_con_el_enlace_privado_y_el_comprobante()
+    public async Task RF04_la_confirmacion_sale_con_el_enlace_privado_para_imprimir_el_comprobante()
     {
         FijarReloj(Hoy, new TimeOnly(18, 0));
         await ReservarAsync(Jueves);
@@ -48,7 +48,7 @@ public sealed partial class ProcesosTests(FabricaTiie fabrica) : PruebaIntegraci
         var correo = Fabrica.Correos.Enviados.Single();
         correo.Destinatario.ShouldBe("ana@example.com");
         correo.Asunto.ShouldBe("Tu cita para la TIIE: jueves 5 de noviembre de 2026 a las 10:30");
-        correo.Adjuntos!.Single().TipoContenido.ShouldBe("application/pdf");
+        correo.Texto.ShouldContain("imprimir el comprobante");
         correo.Html.ShouldContain("aviso-de-privacidad");
         correo.Texto.ShouldContain("CURP impresa.");
         (await NotificacionAsync(TipoNotificacion.Confirmacion)).Estado.ShouldBe(EstadoNotificacion.Enviada);

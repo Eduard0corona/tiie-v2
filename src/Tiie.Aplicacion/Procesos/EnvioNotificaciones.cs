@@ -20,7 +20,6 @@ public sealed class EnvioNotificaciones(
     ITiieDb db,
     ICorreo correo,
     IPlantillasCorreo plantillas,
-    IGeneradorPdf pdf,
     ITokensCita tokens,
     RelojAgenda reloj,
     IOptions<OpcionesSitio> sitio,
@@ -117,12 +116,7 @@ public sealed class EnvioNotificaciones(
             enlace,
             cita.MotivoCambio,
             $"{sitio.Value.UrlBase}/aviso-de-privacidad");
-        var mensaje = plantillas.Notificacion(notificacion.Tipo, notificacion.Destinatario, datos);
-
-        // El comprobante se genera al enviar, con los datos vigentes de la cita.
-        if (notificacion.Tipo is TipoNotificacion.Confirmacion or TipoNotificacion.Reprogramacion or TipoNotificacion.AvisoMigracion)
-            mensaje = mensaje with { Adjuntos = [new AdjuntoCorreo($"comprobante-{cita.Folio}.pdf", "application/pdf", pdf.Comprobante(cita))] };
-        return mensaje;
+        return plantillas.Notificacion(notificacion.Tipo, notificacion.Destinatario, datos);
     }
 }
 

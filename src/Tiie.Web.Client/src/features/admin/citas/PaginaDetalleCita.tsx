@@ -156,12 +156,9 @@ export function PaginaDetalleCita() {
       </dl>
 
       <div className="flex flex-wrap gap-2">
-        <a
-          href={`/api/admin/citas/${c.citaId}/comprobante.pdf`}
-          className={estiloBoton({ variante: 'secundario' })}
-        >
-          Descargar comprobante (PDF)
-        </a>
+        <Link to={`/admin/citas/${c.citaId}/comprobante`} className={estiloBoton({ variante: 'secundario' })}>
+          Imprimir comprobante
+        </Link>
         {agendada && c.puedeModificar && (
           <>
             <Boton variante="secundario" onClick={() => setAccion('reprogramar')}>
