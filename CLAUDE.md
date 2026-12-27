@@ -63,4 +63,4 @@ Un solo sitio ASP.NET Core 10 que sirve una SPA de React. La parte pública agen
 | Validación de CURP (ambos lados) | `src/Tiie.Dominio/Solicitantes/Curp.cs` y `src/Tiie.Web.Client/src/lib/curp.ts` |
 | Recursos de Azure | `infra/` (Bicep) |
 | Despliegue | `.github/workflows/despliegue.yml` y `tests/humo/humo.mjs` |
-| Migración desde 2016 | `tools/Tiie.Migracion/` (el esquema de origen es supuesto: `Origen/esquema-supuesto.sql`) |
+| Migración desde 2016 | `tools/Tiie.Migracion/` (tablas de la base de 2016: `Origen/esquema-2016.sql`) |

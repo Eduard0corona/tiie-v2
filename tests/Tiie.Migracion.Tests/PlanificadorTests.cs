@@ -13,15 +13,18 @@ public sealed class PlanificadorTests
     private static readonly List<EntidadOrigen> Entidades = [new(25, "Sinaloa", true)];
     private static readonly List<MunicipioOrigen> Municipios = [new(6, 25, "Culiacán")];
 
-    private static ModuloOrigen Modulo(int id, int municipio = 6, string? cp = "80000", bool activo = true) =>
-        new(id, municipio, $"Módulo {id}", "Av. Obregón", null, null, "Centro", cp, "Culiacán", "6671234567", null, activo);
+    private static ModuloOrigen Modulo(int id, int? municipio = 6, string? cp = "80000", bool? activo = true, bool conNombre = true) =>
+        new(id, municipio, conNombre ? $"Módulo {id}" : null, "Av. Obregón", null, null, "Centro", cp, "Culiacán", "6671234567", null,
+            "Lunes a viernes de 8:00 a 15:00", activo);
 
-    private static TramiteOrigen Tramite(int id, int? modulo, string nombre = "Expedición de TIIE", string? notas = null, string? requisitos = "Acta") =>
-        new(id, modulo, nombre, "Detalle", 150m, notas, requisitos, true);
+    private static TramiteOrigen Tramite(
+        int id, int? modulo, string? nombre = "Expedición de TIIE", string? notas = null, string? requisitos = "Acta", bool? activo = true) =>
+        new(id, modulo, nombre, "Detalle", 150m, notas, requisitos, activo);
 
-    private static CitaOrigen Cita(int id, string? curp, int? horario = 100, int? tramite = 10, int dias = 3, TimeOnly? hora = null) =>
+    private static CitaOrigen Cita(
+        int id, string? curp, int? horario = 100, int? tramite = 10, int dias = 3, TimeOnly? hora = null, int fechas = 1) =>
         new(id, $"F-{id}", curp, "Ana", "Gómez", null, "667 123 4567", "ana@example.com", Corte.AddDays(dias), "VIGENTE", null,
-            horario, tramite, horario is null ? null : hora ?? new TimeOnly(9, 0));
+            horario, tramite, horario is null ? null : hora ?? new TimeOnly(9, 0), fechas);
 
     private static DatosOrigen Datos(
         IEnumerable<ModuloOrigen>? modulos = null,
@@ -29,12 +32,14 @@ public sealed class PlanificadorTests
         IEnumerable<HorarioOrigen>? horarios = null,
         IEnumerable<CitaOrigen>? citas = null,
         IEnumerable<TotalHistorico>? historicos = null,
-        IEnumerable<UsuarioOrigen>? usuarios = null) =>
+        IEnumerable<UsuarioOrigen>? usuarios = null,
+        IEnumerable<CitaSinFecha>? citasSinFecha = null) =>
         new(Entidades, Municipios,
             [.. modulos ?? [Modulo(1)]],
             [.. tramites ?? [Tramite(10, 1)]],
             [.. horarios ?? [new HorarioOrigen(100, 10, new TimeOnly(9, 0), 2, true)]],
             [.. citas ?? []],
+            [.. citasSinFecha ?? []],
             [.. historicos ?? []],
             [.. usuarios ?? []]);
 
@@ -92,6 +97,25 @@ public sealed class PlanificadorTests
     }
 
     [Fact]
+    public void Los_requisitos_y_las_notas_en_html_del_tipo_y_de_la_sede_pasan_como_texto_plano()
+    {
+        var plan = Planear(Datos(
+            modulos: [Modulo(1), Modulo(2)],
+            tramites:
+            [
+                Tramite(10, 1, notas: "<p>Llega 10 minutos antes.</p>", requisitos: "<ul><li>Acta</li><li>CURP</li></ul>"),
+                Tramite(11, 2, notas: "<p>Llega 10 minutos antes.</p>", requisitos: "<ul>\n  <li>Acta</li>\n  <li>CURP</li>\n</ul>"),
+                Tramite(12, 2, "Reposición", notas: "<p>Trae tu denuncia.</p>", requisitos: "<p>Denuncia</p>"),
+            ]));
+
+        var expedicion = plan.Tipos.Single(t => t.Nombre == "Expedición de TIIE");
+        (expedicion.Requisito, expedicion.Notas).ShouldBe(("- Acta\n- CURP", "Llega 10 minutos antes."));
+        // Los dos trámites tienen el mismo HTML con distinto formato: no hay diferencias que reportar.
+        Filas(plan, "diferencias-tramite.csv").ShouldBeEmpty();
+        plan.Tipos.Single(t => t.Nombre == "Reposición").Requisito.ShouldBe("Denuncia");
+    }
+
+    [Fact]
     public void Dos_tramites_del_mismo_tipo_en_un_modulo_se_fusionan_en_una_oferta_con_el_mayor_numero_de_turnos()
     {
         var plan = Planear(Datos(
@@ -127,6 +151,26 @@ public sealed class PlanificadorTests
         plan.CitasFuturasOrigen.ShouldBe(1);
         plan.CitasAMigrar.ShouldBe(0);
         Filas(plan, "excepciones.csv").ShouldHaveSingleItem()[2]!.ShouldContain("no tiene horario");
+    }
+
+    [Fact]
+    public void Una_cita_vigente_sin_fecha_en_HorarioCita_va_a_excepciones_con_su_fecha_de_registro()
+    {
+        var plan = Planear(Datos(citasSinFecha: [new CitaSinFecha(13, "A-13", new DateTime(2026, 11, 20, 10, 30, 0))]));
+
+        plan.CitasAMigrar.ShouldBe(0);
+        Filas(plan, "excepciones.csv").ShouldHaveSingleItem().ShouldBe(
+            ["A-13", null, "No tiene fecha en HorarioCita (registrada el 2026-11-20): no se migra"]);
+    }
+
+    [Fact]
+    public void Una_cita_con_varias_fechas_en_HorarioCita_no_se_migra_y_va_a_excepciones()
+    {
+        var plan = Planear(Datos(citas: [Cita(1, CurpA, fechas: 2), Cita(2, "PEGA000101MSLRRNA4")]));
+
+        plan.Cupos.SelectMany(c => c.Citas).ShouldHaveSingleItem().Cita.CitaId.ShouldBe(2);
+        Filas(plan, "excepciones.csv").ShouldHaveSingleItem().ShouldBe(
+            ["F-1", "2026-12-03", "Tiene 2 fechas en HorarioCita y no se sabe cuál es la vigente (esta es la más reciente): no se migra"]);
     }
 
     [Fact]
@@ -236,6 +280,54 @@ public sealed class PlanificadorTests
 
         plan.Modulos.ShouldHaveSingleItem().CodigoPostal.ShouldBe("00000");
         Filas(plan, "modulos.csv").Count.ShouldBe(2);
+    }
+
+    [Fact]
+    public void Un_modulo_sin_municipio_no_se_migra_y_uno_sin_nombre_se_migra_con_marcador_y_se_reporta()
+    {
+        var plan = Planear(Datos(modulos: [Modulo(1, conNombre: false), Modulo(2, municipio: null)], tramites: [Tramite(10, 1)]));
+
+        plan.Modulos.ShouldHaveSingleItem().Nombre.ShouldBe("Módulo 1");
+        var filas = Filas(plan, "modulos.csv");
+        filas.ShouldContain(f => f[0] == "1" && f[2] == "Completar en el panel: nombre");
+        filas.ShouldContain(f => f[0] == "2" && f[2] == "No tiene municipio: no se migra");
+    }
+
+    [Fact]
+    public void Un_tramite_activo_sin_nombre_se_migra_inactivo_con_nombre_provisional_y_se_reporta()
+    {
+        var plan = Planear(Datos(tramites: [Tramite(10, 1), Tramite(37, 1, nombre: null), Tramite(38, 99, nombre: null)]));
+
+        plan.Tipos.ShouldContain(t => t.Nombre == "Trámite sin nombre 37");
+        plan.Ofertas.Single(o => o.IdAnterior == 37).Activo.ShouldBeFalse();
+        plan.Ofertas.Single(o => o.IdAnterior == 10).Activo.ShouldBeTrue();
+        // El 38 no tiene módulo válido: no genera oferta y ya sale en tramites-sin-modulo.csv.
+        Filas(plan, "tramites.csv").ShouldHaveSingleItem().ShouldBe(
+            ["37", null, "1", "Sin nombre: se migra inactivo como «Trámite sin nombre 37»; pon el nombre en el panel y actívalo"]);
+    }
+
+    [Fact]
+    public void Un_modulo_o_un_tramite_con_estatus_vacio_cuenta_como_inactivo_y_se_reporta()
+    {
+        var plan = Planear(Datos(
+            modulos: [Modulo(1), Modulo(2, activo: null)],
+            tramites: [Tramite(10, 1, activo: null), Tramite(11, 2, "Reposición de TIIE"), Tramite(12, 1, "Reposición de TIIE")]));
+
+        plan.Modulos.Single(m => m.IdAnterior == 2).Activo.ShouldBeFalse();
+        Filas(plan, "modulos.csv").ShouldHaveSingleItem().ShouldBe(
+            ["2", "Módulo 2", "Estatus vacío en 2016: se migra inactivo; actívalo en el panel si estaba en servicio"]);
+        plan.Ofertas.Single(o => o.IdAnterior == 10).Activo.ShouldBeFalse();
+        plan.Ofertas.Single(o => o.IdAnterior == 12).Activo.ShouldBeTrue();
+        Filas(plan, "tramites.csv").ShouldHaveSingleItem().ShouldBe(
+            ["10", "Expedición de TIIE", "1", "Estatus vacío en 2016: cuenta como inactivo; revisa si estaba en servicio"]);
+    }
+
+    [Fact]
+    public void El_horario_de_atencion_del_modulo_se_migra()
+    {
+        var plan = Planear(Datos());
+
+        plan.Modulos.ShouldHaveSingleItem().HorarioAtencion.ShouldBe("Lunes a viernes de 8:00 a 15:00");
     }
 
     [Fact]

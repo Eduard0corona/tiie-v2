@@ -12,7 +12,7 @@ using Tiie.Migracion.Destino;
 namespace Tiie.Integracion.Tests.MigracionDatos;
 
 /// <summary>
-/// tools/Tiie.Migracion de punta a punta (docs/14): una base de 2016 de ejemplo con el esquema supuesto,
+/// tools/Tiie.Migracion de punta a punta (docs/14): una base de 2016 de ejemplo con el esquema real (esquema-2016.sql),
 /// migrar, conciliar, repetir sin duplicar y encolar los avisos.
 /// </summary>
 public sealed class MigracionTests(FabricaTiie fabrica) : PruebaIntegracion(fabrica), IDisposable
@@ -44,47 +44,85 @@ public sealed class MigracionTests(FabricaTiie fabrica) : PruebaIntegracion(fabr
             END;
             CREATE DATABASE {BaseOrigen};
             """);
-        await EjecutarAsync(Origen, await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Origen", "esquema-supuesto.sql")));
+        await EjecutarAsync(Origen, await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Origen", "esquema-2016.sql")));
+
+        // En 2016 Celular y Email no admiten nulos: la cita sin correo lo tiene vacío. La herramienta no lee
+        // EntidadId, MunicipioId, ModuloId, TramiteId, FechaNacimiento ni Sexo de la cita.
+        static string FilaCita(int id, string? folio, string curp, string nombre, string apellido, string email, string estatus) =>
+            $"({id}, {(folio is null ? "NULL" : $"'{folio}'")}, 25, 6, 1, 10, '{curp}', '{nombre}', '{apellido}', NULL, '2008-05-15', 'M', '', '{email}', '{estatus}', '2026-01-01')";
+
         await EjecutarAsync(Origen, $"""
-            INSERT dbo.Entidad VALUES (25, 'Sinaloa', 1);
-            INSERT dbo.Municipio VALUES (6, 25, 'Culiacán'), (12, 25, 'Mazatlán');
-            INSERT dbo.Modulo VALUES
-                (1, 25, 6, 'Culiacán Centro', 'Av. Obregón', '100', NULL, 'Centro', '80000', 'Culiacán', '6671234567', 'centro@example.com', 1),
-                (2, 25, 12, 'Mazatlán', 'Av. del Mar', NULL, NULL, 'Centro', NULL, 'Mazatlán', NULL, NULL, 1),
-                (3, 25, 99, 'Sin municipio', 'Calle', NULL, NULL, 'Colonia', '80000', NULL, NULL, NULL, 1);
-            INSERT dbo.Tramite VALUES
+            SET IDENTITY_INSERT dbo.Entidad ON;
+            INSERT dbo.Entidad (EntidadId, Entidad, Estatus) VALUES (25, 'Sinaloa', 1);
+            SET IDENTITY_INSERT dbo.Entidad OFF;
+
+            SET IDENTITY_INSERT dbo.Municipio ON;
+            INSERT dbo.Municipio (MunicipioId, EntidadId, Municipio) VALUES (6, 25, 'Culiacán'), (12, 25, 'Mazatlán');
+            SET IDENTITY_INSERT dbo.Municipio OFF;
+
+            SET IDENTITY_INSERT dbo.Modulo ON;
+            INSERT dbo.Modulo (ModuloId, EntidadId, MunicipioId, Nombre, HorarioAtencion, Calle, NumExt, NumInt, Colonia, CodigoPostal, Poblacion, Telefono, Email, Estatus) VALUES
+                (1, 25, 6, 'Culiacán Centro', 'Lunes a viernes de 8:00 a 15:00', 'Av. Obregón', '100', NULL, 'Centro', '80000', 'Culiacán', '6671234567', 'centro@example.com', 1),
+                (2, 25, 12, 'Mazatlán', NULL, 'Av. del Mar', NULL, NULL, 'Centro', NULL, 'Mazatlán', NULL, NULL, 1),
+                (3, 25, 99, 'Sin municipio', NULL, 'Calle', NULL, NULL, 'Colonia', '80000', NULL, NULL, NULL, 1);
+            SET IDENTITY_INSERT dbo.Modulo OFF;
+
+            SET IDENTITY_INSERT dbo.Tramite ON;
+            INSERT dbo.Tramite (TramiteId, ModuloId, Nombre, Detalle, Costo, Notas, Requisitos, Estatus) VALUES
                 (10, 1, 'Expedición de TIIE', 'Primera vez', 150, NULL, 'Acta de nacimiento', 1),
                 (11, 2, 'EXPEDICION DE TIIE', 'Primera vez', 150, NULL, 'Acta de nacimiento', 1),
                 (13, 1, 'Expedicion de TIIE', 'Primera vez', 150, NULL, 'Acta de nacimiento', 1),
                 (21, 2, 'Reposición de TIIE', 'Extravío', 100, NULL, 'Denuncia', 1),
-                (30, 3, 'Expedición de TIIE', NULL, NULL, NULL, NULL, 1);
-            INSERT dbo.Horario VALUES
-                (100, 10, '09:00', 2, 1), (101, 10, '14:00', 1, 1), (102, 13, '09:00', 3, 1),
-                (110, 11, '10:00', 2, 1), (210, 21, '10:00', 1, 1), (211, 21, '05:00', 1, 1), (300, 30, '09:00', 1, 1);
-            INSERT dbo.Cita VALUES
-                (1, 'A-1', '{Curp(1)}', 'Ana', 'Gómez', NULL, '6671112233', 'a1@example.com', '{Dia(2)}', 'VIGENTE', NULL),
-                (2, 'A-2', '{Curp(2)}', 'Beto', 'Ruiz', NULL, NULL, 'a2@example.com', '{Dia(2)}', 'VIGENTE', NULL),
-                (3, 'A-3', '{Curp(2)}', 'Beto', 'Ruiz', NULL, NULL, 'a3@example.com', '{Dia(3)}', 'VIGENTE', NULL),
-                (4, 'A-4', '{Curp(4)}', 'Caro', 'Paz', NULL, NULL, 'a4@example.com', '{Dia(3)}', 'VIGENTE', NULL),
-                (5, 'A-5', 'INVALIDA', 'Dora', 'Luna', NULL, NULL, 'a5@example.com', '{Dia(4)}', 'VIGENTE', NULL),
-                (6, 'A-6', '{Curp(6)}', 'Eli', 'Mora', NULL, NULL, 'a6@example.com', '{Dia(4)}', 'VIGENTE', NULL),
-                (7, 'A-7', '{Curp(7)}', 'Fer', 'Sol', NULL, NULL, 'a7@example.com', '{Dia(4)}', 'vigente ', NULL),
-                (8, 'A-8', '{Curp(8)}', 'Gil', 'Rey', NULL, NULL, NULL, '{Dia(4)}', 'VIGENTE', NULL),
-                (9, 'A-9', '{Curp(9)}', 'Hugo', 'Vega', NULL, NULL, 'a9@example.com', '{Dia(2)}', 'CANCELADA', NULL),
-                (10, 'A-10', '{Curp(10)}', 'Iris', 'Cano', NULL, NULL, 'a10@example.com', '{Dia(2)}', 'VIGENTE', NULL),
-                (11, 'A-11', '{Curp(11)}', 'Juan', 'Ríos', NULL, NULL, 'a11@example.com', '{Dia(2)}', 'VIGENTE', NULL),
-                (20, 'P-20', '{Curp(20)}', 'Kim', 'Lara', NULL, NULL, NULL, '{Dia(-40)}', 'ATENDIDA', NULL),
-                (21, 'P-21', '{Curp(21)}', 'Leo', 'Mar', NULL, NULL, NULL, '{Dia(-40)}', 'ATENDIDA', NULL),
-                (22, 'P-22', '{Curp(22)}', 'Max', 'Nur', NULL, NULL, NULL, '{Dia(-10)}', 'CANCELADA', NULL),
-                (23, 'P-23', '{Curp(23)}', 'Noa', 'Oro', NULL, NULL, NULL, '{Dia(-10)}', 'ATENDIDA', NULL);
-            INSERT dbo.HorarioCita VALUES
-                (1, 1, 100), (2, 2, 110), (3, 3, 110), (4, 4, 999), (5, 5, 101), (6, 6, 101), (7, 7, 101), (8, 8, 101),
-                (9, 9, 100), (10, 10, 300), (11, 11, 102), (20, 20, 100), (21, 21, 102), (22, 22, 110);
-            INSERT dbo.Usuario VALUES
-                (1, 'admin.anterior', 'Ana', 'Gómez', NULL, 'admin.anterior@example.com', 2, NULL, 1),
-                (2, 'captura1', 'Luis', 'Pérez', NULL, 'captura1@example.com', 0, 1, 1),
-                (3, 'baja', 'Raúl', 'Soto', NULL, 'baja@example.com', 0, 1, 0),
-                (4, 'sin.correo', 'Iris', 'Paz', NULL, NULL, 1, 1, 1);
+                (30, 3, 'Expedición de TIIE', NULL, NULL, NULL, NULL, 1),
+                (40, 1, NULL, NULL, NULL, NULL, NULL, 1),
+                (41, 1, 'Duplicado de TIIE', 'Por daño', 80, NULL, NULL, NULL);
+            SET IDENTITY_INSERT dbo.Tramite OFF;
+
+            SET IDENTITY_INSERT dbo.Horario ON;
+            INSERT dbo.Horario (HorarioId, TramiteId, Hora, Turnos, Estatus, FechaModificacion) VALUES
+                (100, 10, '09:00', 2, 1, '2026-01-01'), (101, 10, '14:00', 1, 1, '2026-01-01'), (102, 13, '09:00', 3, 1, '2026-01-01'),
+                (110, 11, '10:00', 2, 1, '2026-01-01'), (210, 21, '10:00', 1, 1, '2026-01-01'), (211, 21, '05:00', 1, 1, '2026-01-01'),
+                (300, 30, '09:00', 1, 1, '2026-01-01');
+            SET IDENTITY_INSERT dbo.Horario OFF;
+
+            SET IDENTITY_INSERT dbo.Cita ON;
+            INSERT dbo.Cita (CitaId, Folio, EntidadId, MunicipioId, ModuloId, TramiteId, CURP, Nombre, ApellidoP, ApellidoM,
+                             FechaNacimiento, Sexo, Celular, Email, Estatus, FechaCreacion) VALUES
+                {FilaCita(1, "A-1", Curp(1), "Ana", "Gómez", "a1@example.com", "VIGENTE")},
+                {FilaCita(2, "A-2", Curp(2), "Beto", "Ruiz", "a2@example.com", "VIGENTE")},
+                {FilaCita(3, "A-3", Curp(2), "Beto", "Ruiz", "a3@example.com", "VIGENTE")},
+                {FilaCita(4, "A-4", Curp(4), "Caro", "Paz", "a4@example.com", "VIGENTE")},
+                {FilaCita(5, "A-5", "INVALIDA", "Dora", "Luna", "a5@example.com", "VIGENTE")},
+                {FilaCita(6, "A-6", Curp(6), "Eli", "Mora", "a6@example.com", "VIGENTE")},
+                {FilaCita(7, "A-7", Curp(7), "Fer", "Sol", "a7@example.com", "vigente ")},
+                {FilaCita(8, "A-8", Curp(8), "Gil", "Rey", "", "VIGENTE")},
+                {FilaCita(9, "A-9", Curp(9), "Hugo", "Vega", "a9@example.com", "CANCELADA")},
+                {FilaCita(10, "A-10", Curp(10), "Iris", "Cano", "a10@example.com", "VIGENTE")},
+                {FilaCita(11, "A-11", Curp(11), "Juan", "Ríos", "a11@example.com", "VIGENTE")},
+                {FilaCita(12, null, Curp(12), "Luz", "Ibarra", "a12@example.com", "VIGENTE")},
+                {FilaCita(13, "A-13", Curp(13), "Mia", "Ochoa", "a13@example.com", "VIGENTE")},
+                {FilaCita(14, "A-14", Curp(14), "Nora", "Pinto", "a14@example.com", "VIGENTE")},
+                {FilaCita(20, "P-20", Curp(20), "Kim", "Lara", "", "ATENDIDA")},
+                {FilaCita(21, "P-21", Curp(21), "Leo", "Mar", "", "ATENDIDA")},
+                {FilaCita(22, "P-22", Curp(22), "Max", "Nur", "", "CANCELADA")},
+                {FilaCita(23, "P-23", Curp(23), "Noa", "Oro", "", "ATENDIDA")};
+            SET IDENTITY_INSERT dbo.Cita OFF;
+
+            -- La cita 13 no tiene fila en HorarioCita y la 14 tiene dos: ninguna se migra. El horario 999 no existe.
+            INSERT dbo.HorarioCita (HorarioId, CitaID, FechaCita, Estatus) VALUES
+                (100, 1, '{Dia(2)}', 0), (110, 2, '{Dia(2)}', 0), (110, 3, '{Dia(3)}', 0), (999, 4, '{Dia(3)}', 0),
+                (101, 5, '{Dia(4)}', 0), (101, 6, '{Dia(4)}', 0), (101, 7, '{Dia(4)}', 0), (101, 8, '{Dia(4)}', 0),
+                (100, 9, '{Dia(2)}', 0), (300, 10, '{Dia(2)}', 0), (102, 11, '{Dia(2)}', 0), (100, 12, '{Dia(3)}', 0),
+                (100, 14, '{Dia(5)}', 0), (101, 14, '{Dia(3)}', 0),
+                (100, 20, '{Dia(-40)}', 0), (102, 21, '{Dia(-40)}', 0), (110, 22, '{Dia(-10)}', 0), (999, 23, '{Dia(-10)}', 0);
+
+            SET IDENTITY_INSERT dbo.Usuario ON;
+            INSERT dbo.Usuario (UsuarioId, Username, Nombre, ApellidoP, ApellidoM, Email, Contraseña, Tipo, ModuloId, Estatus, FechaModificacion) VALUES
+                (1, 'admin.anterior', 'Ana', 'Gómez', NULL, 'admin.anterior@example.com', 'x', 2, NULL, 1, '2026-01-01'),
+                (2, 'captura1', 'Luis', 'Pérez', NULL, 'captura1@example.com', 'x', 0, 1, 1, '2026-01-01'),
+                (3, 'baja', 'Raúl', 'Soto', NULL, 'baja@example.com', 'x', 0, 1, 0, '2026-01-01'),
+                (4, 'sin.correo', 'Iris', 'Paz', NULL, NULL, 'x', 1, 1, 1, '2026-01-01');
+            SET IDENTITY_INSERT dbo.Usuario OFF;
             """);
     }
 
@@ -129,9 +167,14 @@ public sealed class MigracionTests(FabricaTiie fabrica) : PruebaIntegracion(fabr
         codigo.ShouldBe(0, salida);
         var ofertas = await ConDbAsync(db => db.Ofertas.AsNoTracking().Include(o => o.Modulo).Include(o => o.TipoTramite).Include(o => o.Plantilla)
             .Where(o => o.IdAnterior != null).ToListAsync());
-        ofertas.Select(o => o.IdAnterior).Order().ShouldBe([10, 11, 21]);
-        ofertas.Select(o => o.TipoTramiteId).Distinct().Count().ShouldBe(2);
+        ofertas.Select(o => o.IdAnterior).Order().ShouldBe([10, 11, 21, 40, 41]);
+        ofertas.Select(o => o.TipoTramiteId).Distinct().Count().ShouldBe(4);
+        // Sin nombre o con Estatus NULL en 2016 la oferta se migra inactiva y se reporta en tramites.csv.
+        var sinNombre = ofertas.Single(o => o.IdAnterior == 40);
+        (sinNombre.TipoTramite.Nombre, sinNombre.Activo).ShouldBe(("Trámite sin nombre 40", false));
+        ofertas.Single(o => o.IdAnterior == 41).Activo.ShouldBeFalse();
         ofertas.Single(o => o.IdAnterior == 11).Modulo.CodigoPostal.ShouldBe("00000");
+        ofertas.Single(o => o.IdAnterior == 10).Modulo.HorarioAtencion.ShouldBe("Lunes a viernes de 8:00 a 15:00");
 
         // El trámite 13 se fusionó con el 10: su horario de 3 turnos queda en la oferta del 10.
         var expedicion = ofertas.Single(o => o.IdAnterior == 10).Plantilla;
@@ -141,7 +184,9 @@ public sealed class MigracionTests(FabricaTiie fabrica) : PruebaIntegracion(fabr
 
         var citas = await ConDbAsync(db => db.Citas.AsNoTracking().Include(c => c.Cupo).Include(c => c.Solicitante)
             .Where(c => c.FolioAnterior != null).ToListAsync());
-        citas.Select(c => c.FolioAnterior).Order().ShouldBe(["A-1", "A-11", "A-3", "A-5", "A-6", "A-7", "A-8"]);
+        // La cita 12 no tiene folio en 2016: su CitaId, con prefijo, queda como folio anterior.
+        citas.Select(c => c.FolioAnterior).Order(StringComparer.Ordinal)
+            .ShouldBe(["A-1", "A-11", "A-3", "A-5", "A-6", "A-7", "A-8", "SIN-FOLIO-12"]);
         citas.ShouldAllBe(c => c.Estado == EstadoCita.Agendada && c.Origen == OrigenCita.Migracion && c.AvisoAceptadoEn == null);
         citas.Single(c => c.FolioAnterior == "A-5").Solicitante.Curp.ShouldBeNull();
         var sobrecupo = citas.Single(c => c.FolioAnterior == "A-6").Cupo;
@@ -163,12 +208,19 @@ public sealed class MigracionTests(FabricaTiie fabrica) : PruebaIntegracion(fabr
         usuarios.Single(u => u.UserName == "captura1").Modulos.ShouldHaveSingleItem();
 
         File.ReadAllText(Path.Combine(_salida.FullName, "duplicados-curp.csv")).ShouldContain("Se conserva");
-        File.ReadAllText(Path.Combine(_salida.FullName, "excepciones.csv")).ShouldContain("A-4");
+        var excepciones = File.ReadAllLines(Path.Combine(_salida.FullName, "excepciones.csv"));
+        excepciones.ShouldContain(l => l.StartsWith("A-4,", StringComparison.Ordinal));
+        excepciones.ShouldContain(l => l.StartsWith("A-13,,No tiene fecha en HorarioCita (registrada el 2026-01-01)", StringComparison.Ordinal));
+        excepciones.ShouldContain(l => l.StartsWith($"A-14,{Dia(5)},Tiene 2 fechas en HorarioCita", StringComparison.Ordinal));
+        var tramites = File.ReadAllText(Path.Combine(_salida.FullName, "tramites.csv"));
+        tramites.ShouldContain("«Trámite sin nombre 40»");
+        tramites.ShouldContain("41,Duplicado de TIIE,1,Estatus vacío en 2016");
         File.ReadAllText(Path.Combine(_salida.FullName, "horas-sospechosas.csv")).ShouldContain("05:00");
 
         var (conciliado, detalle) = await ConciliarAsync();
         conciliado.ShouldBe(0, detalle);
         detalle.ShouldNotContain("DIFERENCIA");
+        detalle.ShouldContain("Citas vigentes sin fecha");
     }
 
     [Fact]
@@ -180,15 +232,15 @@ public sealed class MigracionTests(FabricaTiie fabrica) : PruebaIntegracion(fabr
         var (codigo, salida) = await MigrarAsync();
 
         codigo.ShouldBe(0, salida);
-        salida.ShouldContain("0 migradas, 7 ya estaban");
-        (await ConDbAsync(db => db.Citas.CountAsync())).ShouldBe(7);
-        (await ConDbAsync(db => db.Cupos.Where(c => c.Ocupados > 0).SumAsync(c => (int)c.Ocupados))).ShouldBe(7);
+        salida.ShouldContain("0 migradas, 8 ya estaban");
+        (await ConDbAsync(db => db.Citas.CountAsync())).ShouldBe(8);
+        (await ConDbAsync(db => db.Cupos.Where(c => c.Ocupados > 0).SumAsync(c => (int)c.Ocupados))).ShouldBe(8);
         (await ConDbAsync(db => db.Modulos.CountAsync())).ShouldBe(2);
         (await ConciliarAsync()).Item1.ShouldBe(0);
 
-        (await TiieMigracionAsync("avisar", "--destino", Fabrica.CadenaConexion)).Item2.ShouldContain("6 avisos");
+        (await TiieMigracionAsync("avisar", "--destino", Fabrica.CadenaConexion)).Item2.ShouldContain("7 avisos");
         (await TiieMigracionAsync("avisar", "--destino", Fabrica.CadenaConexion)).Item2.ShouldContain("0 avisos");
-        (await ConDbAsync(db => db.Notificaciones.CountAsync(n => n.Tipo == TipoNotificacion.AvisoMigracion))).ShouldBe(6);
+        (await ConDbAsync(db => db.Notificaciones.CountAsync(n => n.Tipo == TipoNotificacion.AvisoMigracion))).ShouldBe(7);
     }
 
     [Fact]
@@ -210,7 +262,7 @@ public sealed class MigracionTests(FabricaTiie fabrica) : PruebaIntegracion(fabr
     }
 
     [Fact]
-    public async Task Analizar_detecta_que_el_origen_no_tiene_el_esquema_supuesto()
+    public async Task Analizar_detecta_que_el_origen_no_tiene_el_esquema_de_2016()
     {
         await CrearOrigenAsync();
         await EjecutarAsync(Origen, "ALTER TABLE dbo.Modulo DROP COLUMN Poblacion;");

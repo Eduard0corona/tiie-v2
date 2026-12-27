@@ -23,6 +23,7 @@ public sealed record ModuloPlan(
     string? Localidad,
     string? Telefono,
     string? Correo,
+    string? HorarioAtencion,
     bool Activo);
 
 /// <param name="Clave">Nombre normalizado que agrupa los trámites de 2016.</param>
@@ -108,14 +109,14 @@ public static class Planificador
         var modulosPorId = modulos.ToDictionary(m => m.IdAnterior);
 
         var tramites = datos.Tramites.OrderBy(t => t.TramiteId).ToList();
-        var grupos = tramites.GroupBy(t => Normalizacion.ClaveNombre(t.Nombre)).ToList();
+        var grupos = tramites.GroupBy(t => Normalizacion.ClaveNombre(NombreTramite(t))).ToList();
         var tipos = grupos.Select(g => new TipoPlan(
             g.Key,
-            Normalizacion.MasComun(g.Select(t => Normalizacion.Limpiar(t.Nombre, 120)))!,
+            Normalizacion.MasComun(g.Select(t => Normalizacion.Limpiar(NombreTramite(t), 120)))!,
             Normalizacion.MasComun(g.Select(t => Normalizacion.Limpiar(t.Detalle, 500))),
             Normalizacion.MasComunValor(g.Select(t => t.Costo)),
-            Normalizacion.MasComun(g.Select(t => Normalizacion.Limpiar(t.Notas))),
-            Normalizacion.MasComun(g.Select(t => Normalizacion.Limpiar(t.Requisitos))))).ToList();
+            Normalizacion.MasComun(g.Select(t => Normalizacion.TextoDeHtml(t.Notas))),
+            Normalizacion.MasComun(g.Select(t => Normalizacion.TextoDeHtml(t.Requisitos))))).ToList();
         foreach (var (tipo, grupo) in tipos.Zip(grupos))
             r.Tipos.Agregar(tipo.Nombre, string.Join(' ', grupo.Select(t => t.TramiteId)), tipo.Requisito);
 
@@ -147,9 +148,14 @@ public static class Planificador
         var modulos = new List<ModuloPlan>();
         foreach (var m in datos.Modulos.OrderBy(m => m.ModuloId))
         {
-            if (!municipios.Contains(m.MunicipioId))
+            if (m.MunicipioId is not { } municipioId)
             {
-                r.Modulos.Agregar(Texto(m.ModuloId), m.Nombre, $"El municipio {m.MunicipioId} no existe: no se migra");
+                r.Modulos.Agregar(Texto(m.ModuloId), m.Nombre, "No tiene municipio: no se migra");
+                continue;
+            }
+            if (!municipios.Contains(municipioId))
+            {
+                r.Modulos.Agregar(Texto(m.ModuloId), m.Nombre, $"El municipio {municipioId} no existe: no se migra");
                 continue;
             }
             var faltantes = new List<string>();
@@ -167,10 +173,14 @@ public static class Planificador
             if (m.Telefono is not null && telefono is null)
                 faltantes.Add("teléfono de 10 dígitos");
 
+            var nombre = Normalizacion.Limpiar(m.Nombre, 120);
+            if (nombre is null)
+                faltantes.Add("nombre");
+
             modulos.Add(new ModuloPlan(
                 m.ModuloId,
-                (short)m.MunicipioId,
-                Normalizacion.Limpiar(m.Nombre, 120)!,
+                (short)municipioId,
+                nombre ?? $"Módulo {m.ModuloId}",
                 Requerido(m.Calle, "calle", 100),
                 Normalizacion.Limpiar(m.NumExt, 15) ?? Modulo.SinNumero,
                 Normalizacion.Limpiar(m.NumInt, 15),
@@ -179,9 +189,12 @@ public static class Planificador
                 Normalizacion.Limpiar(m.Poblacion, 80),
                 telefono,
                 Normalizacion.Limpiar(m.Email, 150),
-                m.Activo));
+                Normalizacion.Limpiar(m.HorarioAtencion, 255),
+                m.Activo == true));
             if (faltantes.Count > 0)
                 r.Modulos.Agregar(Texto(m.ModuloId), m.Nombre, "Completar en el panel: " + string.Join(", ", faltantes));
+            if (m.Activo is null)
+                r.Modulos.Agregar(Texto(m.ModuloId), m.Nombre, "Estatus vacío en 2016: se migra inactivo; actívalo en el panel si estaba en servicio");
         }
         return modulos;
     }
@@ -205,6 +218,13 @@ public static class Planificador
                 r.TramitesSinModulo.Agregar(Texto(t.TramiteId), t.Nombre, t.ModuloId is { } m ? Texto(m) : null);
                 continue;
             }
+            // Sin nombre o con Estatus NULL la oferta no se publica hasta que el personal la revise en el panel.
+            if (t.Nombre is null)
+                r.Tramites.Agregar(Texto(t.TramiteId), null, Texto(moduloId),
+                    $"Sin nombre: se migra inactivo como «{NombreTramite(t)}»; pon el nombre en el panel y actívalo");
+            if (t.Activo is null)
+                r.Tramites.Agregar(Texto(t.TramiteId), t.Nombre, Texto(moduloId),
+                    "Estatus vacío en 2016: cuenta como inactivo; revisa si estaba en servicio");
             var clave = (moduloId, clavePorTramite[t.TramiteId]);
             if (porModuloYTipo.TryGetValue(clave, out var existentes))
             {
@@ -225,12 +245,12 @@ public static class Planificador
             var tipo = tipoPorClave[o.Key.Tipo];
             var principal = o.Value[0];
             var notas = new List<string>();
-            if (Normalizacion.Limpiar(principal.Notas) is { } n && n != tipo.Notas)
+            if (Normalizacion.TextoDeHtml(principal.Notas) is { } n && n != tipo.Notas)
             {
                 notas.Add("Notas de la sede: " + n);
                 r.Diferencias.Agregar(Texto(principal.TramiteId), tipo.Nombre, "Notas", n, tipo.Notas);
             }
-            if (Normalizacion.Limpiar(principal.Requisitos) is { } q && q != tipo.Requisito)
+            if (Normalizacion.TextoDeHtml(principal.Requisitos) is { } q && q != tipo.Requisito)
             {
                 notas.Add("Requisitos de la sede: " + q);
                 r.Diferencias.Agregar(Texto(principal.TramiteId), tipo.Nombre, "Requisitos", q, tipo.Requisito);
@@ -239,7 +259,7 @@ public static class Planificador
                 principal.TramiteId,
                 o.Key.Modulo,
                 o.Key.Tipo,
-                o.Value.Any(t => t.Activo) && modulos[o.Key.Modulo].Activo,
+                o.Value.Any(t => t.Activo == true && t.Nombre is not null) && modulos[o.Key.Modulo].Activo,
                 notas.Count == 0 ? null : string.Join("\n", notas),
                 [.. o.Value.Select(t => t.TramiteId)]);
         }).ToList();
@@ -278,8 +298,19 @@ public static class Planificador
         var futuras = datos.CitasVigentes.Where(c => c.FechaCita >= opciones.FechaCorte).OrderBy(c => c.CitaId).ToList();
         var candidatas = new List<(CitaPlan Plan, int Oferta, short Turnos)>();
 
+        // Sin fecha no se sabe si es futura: se reporta con su fecha de registro para que operación la revise.
+        foreach (var c in datos.CitasSinFecha.OrderBy(c => c.CitaId))
+            r.Excepciones.Agregar(c.Folio, null,
+                $"No tiene fecha en HorarioCita (registrada el {Fecha(DateOnly.FromDateTime(c.FechaCreacion))}): no se migra");
+
         foreach (var c in futuras)
         {
+            if (c.FechasEnHorarioCita > 1)
+            {
+                r.Excepciones.Agregar(c.Folio, Fecha(c.FechaCita),
+                    $"Tiene {Texto(c.FechasEnHorarioCita)} fechas en HorarioCita y no se sabe cuál es la vigente (esta es la más reciente): no se migra");
+                continue;
+            }
             if (c.HorarioId is not { } horarioId || c.TramiteId is not { } tramiteId || c.Hora is null)
             {
                 r.Excepciones.Agregar(c.Folio, Fecha(c.FechaCita), "La cita no tiene horario o su horario ya no existe");
@@ -383,6 +414,9 @@ public static class Planificador
         return (usuarios, [.. tiposSinRol]);
     }
 
+    /// <summary>Un trámite sin nombre forma su propio tipo con este nombre provisional.</summary>
+    private static string NombreTramite(TramiteOrigen t) => t.Nombre ?? $"Trámite sin nombre {Texto(t.TramiteId)}";
+
     private static string Texto(int valor) => valor.ToString(CultureInfo.InvariantCulture);
 
     private static string Fecha(DateOnly fecha) => fecha.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
@@ -393,6 +427,7 @@ public static class Planificador
     private sealed class ReportesPlan
     {
         public Reporte Modulos { get; } = new("modulos.csv", "ModuloAnterior", "Nombre", "Hallazgo");
+        public Reporte Tramites { get; } = new("tramites.csv", "TramiteAnterior", "Nombre", "ModuloAnterior", "Hallazgo");
         public Reporte Tipos { get; } = new("tipos-tramite.csv", "TipoTramite", "TramitesAnteriores", "RequisitoPorReestructurar");
         public Reporte TramitesSinModulo { get; } = new("tramites-sin-modulo.csv", "TramiteAnterior", "Nombre", "ModuloAnterior");
         public Reporte Fusionadas { get; } = new("ofertas-fusionadas.csv", "ModuloAnterior", "TipoTramite", "TramiteConservado", "TramiteFusionado");
@@ -407,7 +442,7 @@ public static class Planificador
 
         public IReadOnlyList<Reporte> Todos =>
         [
-            Modulos, Tipos, TramitesSinModulo, Fusionadas, Diferencias, HorasSospechosas, Excepciones, Duplicados,
+            Modulos, Tramites, Tipos, TramitesSinModulo, Fusionadas, Diferencias, HorasSospechosas, Excepciones, Duplicados,
             CurpsInvalidas, Sobrecupos, HistoricoSinOferta, Usuarios,
         ];
     }

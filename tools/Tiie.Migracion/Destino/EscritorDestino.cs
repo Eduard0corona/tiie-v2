@@ -127,6 +127,7 @@ public sealed class EscritorDestino(
                 Localidad = p.Localidad,
                 Telefono = p.Telefono,
                 Correo = p.Correo,
+                HorarioAtencion = p.HorarioAtencion,
                 Activo = p.Activo,
                 IdAnterior = p.IdAnterior,
             };

@@ -182,8 +182,8 @@ public static class Consola
         var faltantes = await lector.ColumnasFaltantesAsync(ct);
         if (faltantes.Count == 0)
             return true;
-        await salida.WriteLineAsync("La base de origen no coincide con el esquema supuesto (tools/Tiie.Migracion/Origen/esquema-supuesto.sql).");
-        await salida.WriteLineAsync("Ajusta Origen/LectorOrigen.cs al script real. Faltan:");
+        await salida.WriteLineAsync("La base de origen no coincide con el esquema de 2016 (tools/Tiie.Migracion/Origen/esquema-2016.sql).");
+        await salida.WriteLineAsync("Ajusta Origen/LectorOrigen.cs a la base real. Faltan:");
         foreach (var columna in faltantes)
             await salida.WriteLineAsync($"  {columna}");
         return false;

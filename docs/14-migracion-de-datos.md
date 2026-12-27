@@ -12,7 +12,7 @@ Se migran catálogos, plantillas, usuarios y citas futuras al modelo nuevo con u
 
 `tools/Tiie.Migracion`, una aplicación de consola .NET 10 que lee la base anterior con `Microsoft.Data.SqlClient` y escribe en la nueva con `TiieDbContext`. Su [README](../tools/Tiie.Migracion/README.md) detalla opciones y reportes.
 
-> El esquema de 2016 que lee la herramienta es **supuesto** ([esquema-supuesto.sql](../tools/Tiie.Migracion/Origen/esquema-supuesto.sql)): se reconstruyó de este documento porque el script real no está en el repositorio. Antes del ensayo 1 se compara con el script de producción y se ajusta solo `Origen/LectorOrigen.cs`. `analizar` verifica primero que existan todas las tablas y columnas que lee.
+> La herramienta lee el esquema de [esquema-2016.sql](../tools/Tiie.Migracion/Origen/esquema-2016.sql): las tablas del script de la base de 2016 generado el 26/10/2026. Antes del ensayo 1 se confirma que la base de producción tiene ese mismo esquema; si difiere, se ajusta solo `Origen/LectorOrigen.cs`. `analizar` verifica primero que existan todas las tablas y columnas que lee.
 
 ```bash
 # Diagnóstico de la base anterior: no escribe nada
@@ -47,10 +47,11 @@ dotnet run --project tools/Tiie.Migracion -- avisar --destino "<cadena v2>"
 | --- | --- | --- |
 | `Entidad` | `Entidad` | Mismo ID; `Entidad` → `Nombre`; `Estatus` → `Activo` |
 | `Municipio` | `Municipio` | Mismo ID; `Municipio` → `Nombre` |
-| `Modulo` | `Modulo` | `Poblacion` → `Localidad`; `NumExt` vacío → «S/N»; `Email` → `Correo`; `Estatus` → `Activo`; `ModuloId` → `IdAnterior`. `EntidadId` se descarta: sale del municipio |
-| `Tramite` | `TipoTramite` | Se agrupan por nombre normalizado (sin acentos, mayúsculas, espacios simples). `Detalle` → `Descripcion`, `Costo` y `Notas`: el valor más común del grupo |
+| `Modulo` | `Modulo` | `Poblacion` → `Localidad`; `NumExt` vacío → «S/N»; `Email` → `Correo`; `HorarioAtencion` igual; `Estatus` → `Activo`; `ModuloId` → `IdAnterior`. `EntidadId` se descarta: sale del municipio. Sin municipio no se migra; sin nombre se migra como «Módulo {id}» y se reporta. `Estatus` vacío (NULL) se migra inactivo y se reporta |
+| `Tramite` | `TipoTramite` | Se agrupan por nombre normalizado (sin acentos, mayúsculas, espacios simples). `Detalle` → `Descripcion`, `Costo` y `Notas`: el valor más común del grupo. Un trámite sin nombre forma su propio tipo, «Trámite sin nombre {id}» |
 | `Tramite.Requisitos` | `Requisito` | Un solo requisito por tipo, sin nivel escolar, con el texto más común. Se reporta para reestructurarlo por nivel en el panel |
-| `Tramite` | `Oferta` | Una oferta por fila con módulo válido. `TramiteId` → `IdAnterior`; `DiasVentana = 49`; `Activo` = trámite y módulo activos. Si los requisitos o notas difieren del tipo, la diferencia va a `NotasSede` y al reporte |
+| `Tramite.Requisitos` y `Tramite.Notas` en HTML | Texto plano | En 2016 se guardaban en HTML. Cada párrafo, título o `<br>` queda en su propia línea; cada `<li>`, en una línea que empieza con «- », con una línea en blanco después de la lista. Los comentarios y los bloques `<style>` y `<script>` (lo que deja pegar desde Word o desde una página) se quitan completos. Las entidades (`&aacute;`, `&nbsp;`) se decodifican, también en un texto sin etiquetas |
+| `Tramite` | `Oferta` | Una oferta por fila con módulo válido. `TramiteId` → `IdAnterior`; `DiasVentana = 49`; `Activo` = trámite y módulo activos; un trámite sin nombre o con `Estatus` vacío queda inactivo y va a `tramites.csv` para revisarlo en el panel. Si los requisitos o notas difieren del tipo, la diferencia va a `NotasSede` y al reporte |
 | `Horario` | `PlantillaHorario` | Por cada horario activo con turnos: lunes a viernes con la misma hora y turnos; sábado solo si la hora está entre 09:00 y 12:30 y el trámite no es 21, 22 ni 23; domingo nunca |
 | `Requisito`, `Reporte` (tablas sin uso) | — | Se revisa su contenido; `Reporte` sirve para cruzar los totales históricos |
 
@@ -58,7 +59,7 @@ Los horarios con hora menor a 07:00 o mayor a 19:00 van a `horas-sospechosas.csv
 
 ### Citas futuras
 
-Citas con `Estatus = 'VIGENTE'` y `FechaCita` igual o posterior a la fecha de corte, unidas con `HorarioCita` y `Horario`.
+Citas con `Estatus = 'VIGENTE'` y `HorarioCita.FechaCita` igual o posterior a la fecha de corte, unidas con `HorarioCita` y `Horario`. En 2016 la fecha de la cita está en `HorarioCita`, no en `Cita`. `HorarioCita.Estatus` no se usa: `CitaInsertar` siempre lo guarda en 0. Una cita sin `Folio` usa como folio anterior `SIN-FOLIO-{CitaId}`: mide más de los 13 caracteres de `Cita.Folio` y no puede coincidir con el folio real de otra cita.
 
 | Origen | Destino | Reglas |
 | --- | --- | --- |
@@ -69,6 +70,8 @@ Citas con `Estatus = 'VIGENTE'` y `FechaCita` igual o posterior a la fecha de co
 
 - Una CURP con varias citas futuras rompe RN-01. Van a `duplicados-curp.csv` y operación decide cuál conservar en `decisiones-duplicados.csv`. Sin decisión, la herramienta no migra esas citas y lo informa.
 - Las citas cuyo horario ya no existe (registros huérfanos) van a `excepciones.csv` y no se migran sin revisión.
+- Una cita vigente sin ninguna fecha en `HorarioCita` no se sabe si es futura: va a `excepciones.csv` con su fecha de registro y no se migra. La conciliación la cuenta aparte.
+- Una cita con varias fechas en `HorarioCita` no dice cuál es la vigente: va a `excepciones.csv` con la más reciente y no se migra hasta que operación la confirme en la base anterior.
 - Un cupo con más citas que turnos se migra con capacidad igual a las citas y se marca en el reporte; ninguna cita se cancela de forma automática.
 
 ### Citas pasadas
@@ -101,6 +104,7 @@ Después del corte, un administrador envía a cada usuario la invitación de act
 | Ofertas | Trámites con módulo válido |
 | Horas de plantilla de lunes a viernes por oferta | Horarios activos del trámite |
 | Citas futuras migradas | Citas futuras del origen menos las excepciones aprobadas |
+| Citas vigentes sin fecha | Informativa: no se migran y están en `excepciones.csv` |
 | Suma de `Ocupados` en cupos futuros | Citas futuras migradas |
 | Solicitantes con cita Agendada | CURPs distintas de las citas futuras migradas |
 | Totales históricos por mes | Conteo del origen por mes, salvo huérfanos reportados |

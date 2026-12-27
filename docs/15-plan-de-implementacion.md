@@ -83,7 +83,7 @@ Objetivo: reducir el riesgo del sistema de 2016 mientras se construye la versió
 
 **Puerta:** conciliación sin diferencias sin explicar, prueba de penetración sin hallazgos altos o críticos y prueba de humo en producción aprobada.
 
-**Estado (2026-10-23):** H-4.1 implementada en `tools/Tiie.Migracion` (analizar, migrar, conciliar y avisar) con pruebas unitarias y de punta a punta. El esquema de 2016 que lee es supuesto: se valida contra el script real antes del ensayo 1. H-4.2 a H-4.5 dependen de una copia de producción, del proveedor de la prueba de penetración y de operación.
+**Estado (2026-10-23):** H-4.1 implementada en `tools/Tiie.Migracion` (analizar, migrar, conciliar y avisar) con pruebas unitarias y de punta a punta. El esquema de 2016 que lee se ajustó el 26/10/2026 al script real; antes del ensayo 1 se confirma que producción tiene ese esquema. H-4.2 a H-4.5 dependen de una copia de producción, del proveedor de la prueba de penetración y de operación.
 
 ## Definición de terminado
 
