@@ -86,8 +86,8 @@ Reglas:
 
 - **Datos mínimos.** No se piden documentos, domicilio ni datos del tutor en esta versión.
 - **Enmascarado** en pantallas del ciudadano, logs y auditoría: `Enmascarar.Curp("GOMA080515MSLRRNA5")` → `GOMA************A5`; correo → `a***@example.com`; celular → `******4567`.
-- **Logs sin datos personales.** Los logs nunca incluyen cuerpos de petición; una prueba revisa que los mensajes de log de los casos de uso no contengan los valores de una reserva de prueba.
-- **Telemetría sin tokens ni CURP.** Application Insights recibe `/mi-cita/{token}` con el token reemplazado y las cadenas de consulta con los valores ocultos. Los registros HTTP de App Service (`AppServiceHTTPLogs`) no se envían a Log Analytics porque guardan la URL completa.
+- **Logs sin datos personales.** Los logs nunca incluyen cuerpos de petición; una prueba revisa que los mensajes de log de los casos de uso no contengan los valores de una reserva de prueba. Un rechazo del proveedor de correo se registra solo con su código: su mensaje puede repetir el destinatario, así que no se guarda ni como excepción interna.
+- **Telemetría sin tokens ni CURP.** Application Insights recibe `/mi-cita/{token}` con el token reemplazado y las cadenas de consulta con los valores ocultos; el log de un error no controlado también registra la ruta con el token reemplazado. Los registros HTTP de App Service (`AppServiceHTTPLogs`) no se envían a Log Analytics porque guardan la URL completa.
 - **Cifrado.** En tránsito con TLS 1.2 o superior; en reposo con TDE de Azure SQL y cifrado de Storage.
 - **Acceso del personal** limitado a sus módulos y registrado en auditoría.
 
@@ -95,7 +95,7 @@ Reglas:
 
 - `Agenda:MesesRetencion` define cuántos meses después de su última cita se anonimiza un solicitante. Mientras no se decida, está vacío y el proceso no hace nada.
 - Anonimizar: `Curp`, `Celular` y `Correo` a `NULL`; nombre y apellidos a «ANONIMIZADO»; `AnonimizadoEn = ahora`. Las citas se conservan para estadística.
-- Las notificaciones enviadas se borran a los 180 días.
+- Las notificaciones enviadas se borran a los 180 días, en lotes de 4 000 filas por sentencia: un solo `DELETE` escala a un candado de toda la tabla y detiene las reservas mientras dura ([18](18-analisis-de-base-de-datos.md)).
 - La base del sistema anterior queda en solo lectura y luego se archiva según la misma política ([14](14-migracion-de-datos.md)).
 
 ### Aviso de privacidad y derechos ARCO

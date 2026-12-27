@@ -86,28 +86,35 @@ public sealed class BloqueosManejador(
             throw Validaciones.Error("moduloId", "El módulo no existe.");
         await ExigirPermisoAsync(datos.ModuloId, datos.OfertaId, ct);
 
-        var bloqueo = new Bloqueo
-        {
-            Desde = datos.Desde,
-            Hasta = datos.Hasta,
-            ModuloId = datos.ModuloId,
-            OfertaId = datos.OfertaId,
-            Motivo = datos.Motivo.Trim(),
-            CreadoPor = usuario.UsuarioId ?? throw new ReglaNegocioException(CodigoError.NoAutenticado),
-        };
+        var creadoPor = usuario.UsuarioId ?? throw new ReglaNegocioException(CodigoError.NoAutenticado);
 
-        var cerrados = await db.EnTransaccionAsync(async ct2 =>
+        // El bloqueo nace dentro de la operación: en un reintento, uno creado afuera llegaría con la llave del intento fallido.
+        var (bloqueo, cerrados) = await db.EnTransaccionAsync(async ct2 =>
         {
-            db.Bloqueos.Add(bloqueo);
+            var nuevo = new Bloqueo
+            {
+                Desde = datos.Desde,
+                Hasta = datos.Hasta,
+                ModuloId = datos.ModuloId,
+                OfertaId = datos.OfertaId,
+                Motivo = datos.Motivo.Trim(),
+                CreadoPor = creadoPor,
+            };
+            db.Bloqueos.Add(nuevo);
             await db.SaveChangesAsync(ct2);
-            return await CuposDe(bloqueo).Where(c => !c.Cerrado)
-                .ExecuteUpdateAsync(s => s.SetProperty(c => c.Cerrado, true), ct2);
+            // Un bloqueo nuevo manda sobre una apertura anterior del personal.
+            var filas = await CuposDe(nuevo).Where(c => !c.Cerrado)
+                .ExecuteUpdateAsync(s => s.SetProperty(c => c.Cerrado, true).SetProperty(c => c.AperturaManual, false), ct2);
+            return (nuevo, filas);
         }, ct);
 
         return new BloqueoCreado(bloqueo.BloqueoId, cerrados, await CitasAfectadasAsync(bloqueo, ct));
     }
 
-    /// <summary>Cancela las citas Agendada del bloqueo y avisa a cada persona con «Cierre por bloqueo».</summary>
+    /// <summary>
+    /// Cancela las citas Agendada del bloqueo que aún no llegan a su hora y avisa a cada persona con «Cierre por
+    /// bloqueo». Las que ya pasaron se quedan para registrar la asistencia.
+    /// </summary>
     public async Task<CitasCanceladasPorBloqueo> CancelarCitasAsync(int bloqueoId, string? motivo, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(motivo) || motivo.Length > 300)
@@ -120,12 +127,14 @@ public sealed class BloqueosManejador(
             var cita = await ConsultasCita.ExigirAsync(db, afectada.CitaId, ct);
             try
             {
+                // La lista se armó al empezar: con muchas citas, la hora de alguna puede pasar durante el ciclo.
+                ReglasCita.ExigirModificablePorPersonal(cita.Estado, cita.Fecha, cita.Hora, reloj.AhoraLocal());
                 await operaciones.CancelarAsync(cita, motivo.Trim(), usuario.UsuarioId, TipoNotificacion.CierrePorBloqueo, ct);
                 canceladas.Add(cita.Folio);
             }
             catch (ReglaNegocioException ex) when (ex.Codigo == CodigoError.CitaNoModificable)
             {
-                // Cambió de estado mientras tanto (por ejemplo, el ciudadano la canceló): se omite.
+                // Cambió de estado mientras tanto (por ejemplo, el ciudadano la canceló) o ya llegó su hora: se omite.
             }
         }
         await auditoria.RegistrarAsync("Bloqueo.CancelarCitas", "Bloqueo", bloqueoId.ToString(CultureInfo.InvariantCulture),
@@ -133,7 +142,10 @@ public sealed class BloqueosManejador(
         return new CitasCanceladasPorBloqueo(canceladas.Count);
     }
 
-    /// <summary>Elimina el bloqueo y reabre los cupos de su rango que no cubra otro bloqueo.</summary>
+    /// <summary>
+    /// Elimina el bloqueo y reabre los cupos de su rango que no cubra otro bloqueo. No reabre los que cerró el
+    /// personal ni los que cerró el generador porque su hora salió de la plantilla.
+    /// </summary>
     public async Task EliminarAsync(int bloqueoId, CancellationToken ct)
     {
         var bloqueo = await ExigirAsync(bloqueoId, ct);
@@ -141,7 +153,7 @@ public sealed class BloqueosManejador(
         {
             await db.Bloqueos.Where(b => b.BloqueoId == bloqueoId).ExecuteDeleteAsync(ct2);
             await CuposDe(bloqueo)
-                .Where(c => c.Cerrado)
+                .Where(c => c.Cerrado && !c.CierreManual && !c.FueraDePlantilla)
                 .Where(c => !db.Bloqueos.Any(b => b.Desde <= c.Fecha && b.Hasta >= c.Fecha
                     && ((b.ModuloId == null && b.OfertaId == null) || b.ModuloId == c.Oferta.ModuloId || b.OfertaId == c.OfertaId)))
                 .ExecuteUpdateAsync(s => s.SetProperty(c => c.Cerrado, false), ct2);
@@ -155,12 +167,19 @@ public sealed class BloqueosManejador(
         db.Cupos.Where(c => c.Fecha >= b.Desde && c.Fecha <= b.Hasta)
             .Where(c => (b.ModuloId == null && b.OfertaId == null) || c.Oferta.ModuloId == b.ModuloId || c.OfertaId == b.OfertaId);
 
+    /// <summary>
+    /// Citas Agendada del bloqueo que el personal aún puede cancelar: las de hoy solo si su hora no ha llegado
+    /// (<see cref="ReglasCita.PersonalPuedeModificar"/>). Las horas de los cupos van en minutos exactos.
+    /// </summary>
     private async Task<IReadOnlyList<CitaAfectada>> CitasAfectadasAsync(Bloqueo b, CancellationToken ct)
     {
-        var hoy = reloj.HoyLocal();
+        var ahora = reloj.AhoraLocal();
+        var hoy = DateOnly.FromDateTime(ahora);
+        var minutoActual = new TimeOnly(ahora.Hour, ahora.Minute);
         var permitidos = alcance.ModulosPermitidos?.ToList();
         return await db.Citas.AsNoTracking()
-            .Where(c => c.Estado == EstadoCita.Agendada && c.Cupo.Fecha >= b.Desde && c.Cupo.Fecha <= b.Hasta && c.Cupo.Fecha >= hoy)
+            .Where(c => c.Estado == EstadoCita.Agendada && c.Cupo.Fecha >= b.Desde && c.Cupo.Fecha <= b.Hasta)
+            .Where(c => c.Cupo.Fecha > hoy || (c.Cupo.Fecha == hoy && c.Cupo.Hora > minutoActual))
             .Where(c => (b.ModuloId == null && b.OfertaId == null) || c.Cupo.Oferta.ModuloId == b.ModuloId || c.Cupo.OfertaId == b.OfertaId)
             .Where(c => permitidos == null || permitidos.Contains(c.Cupo.Oferta.ModuloId))
             .OrderBy(c => c.Cupo.Fecha).ThenBy(c => c.Cupo.Hora)

@@ -2,7 +2,11 @@ using System.Net;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using Tiie.Aplicacion.Opciones;
 using Tiie.Aplicacion.Procesos;
+using Tiie.Aplicacion.Puertos;
+using Tiie.Aplicacion.Reloj;
 using Tiie.Dominio.Bitacora;
 using Tiie.Dominio.Citas;
 using Tiie.Dominio.Notificaciones;
@@ -181,6 +185,31 @@ public sealed partial class ProcesosTests(FabricaTiie fabrica) : PruebaIntegraci
     }
 
     [Fact]
+    public async Task La_retencion_borra_por_lotes_las_notificaciones_enviadas_hace_mas_de_180_dias()
+    {
+        FijarReloj(Hoy, new TimeOnly(18, 0));
+        var citaId = await ReservarAsync(Jueves);                                // su confirmación sigue pendiente
+        var vieja = Local(Hoy.AddDays(-200), new TimeOnly(9, 0));
+        var reciente = Local(Hoy.AddDays(-10), new TimeOnly(9, 0));
+        // Más de un lote de enviadas viejas, una enviada reciente y una fallida vieja.
+        await ConDbAsync(db => db.Database.ExecuteSqlAsync($"""
+            INSERT dbo.Notificacion (CitaId, Tipo, Canal, Destinatario, Estado, Intentos, ProximoIntentoEn, EnviadaEn, CreadaEn)
+            SELECT TOP ({Retencion.LoteBorrado + 1}) {citaId}, 1, 1, N'ana@example.com', 2, 1, {vieja}, {vieja}, {vieja}
+            FROM sys.all_columns a CROSS JOIN sys.all_columns b;
+            INSERT dbo.Notificacion (CitaId, Tipo, Canal, Destinatario, Estado, Intentos, ProximoIntentoEn, EnviadaEn, CreadaEn)
+            VALUES ({citaId}, 1, 1, N'ana@example.com', 2, 1, {reciente}, {reciente}, {reciente}),
+                   ({citaId}, 1, 1, N'ana@example.com', 3, 2, {vieja}, NULL, {vieja});
+            """));
+        var resultado = await ConServiciosAsync(s => new Retencion(
+                s.GetRequiredService<ITiieDb>(), s.GetRequiredService<RelojAgenda>(), Options.Create(new OpcionesAgenda { MesesRetencion = 24 }))
+            .EjecutarAsync(CancellationToken.None));
+
+        resultado.ShouldBe($"0 solicitantes anonimizados; {Retencion.LoteBorrado + 1} notificaciones borradas.");
+        var quedan = await ConDbAsync(db => db.Notificaciones.AsNoTracking().Select(n => n.Estado).ToListAsync());
+        quedan.Order().ShouldBe([EstadoNotificacion.Pendiente, EstadoNotificacion.Enviada, EstadoNotificacion.Fallida]);
+    }
+
+    [Fact]
     public async Task Anonimizar_quita_curp_nombre_y_contacto_pero_conserva_la_cita()
     {
         FijarReloj(Hoy, new TimeOnly(18, 0));
@@ -240,6 +269,59 @@ public sealed partial class ProcesosTests(FabricaTiie fabrica) : PruebaIntegraci
         var ejecucion = await ConDbAsync(db => db.EjecucionesProceso.AsNoTracking().SingleAsync());
         ejecucion.UltimoResultado.ShouldBe(EjecucionProceso.Error);
         ejecucion.Detalle.ShouldBe("Falló con InvalidOperationException. Revisa los logs.");
+    }
+
+    private Task<bool> EjecutarProcesoAsync(IProcesoDiario proceso, DateTimeOffset limite) =>
+        ConServiciosAsync(s => s.GetRequiredService<EjecutorProcesos>().EjecutarAsync(proceso, limite, CancellationToken.None));
+
+    [Fact]
+    public async Task Un_proceso_diario_que_fallo_se_reintenta_el_mismo_dia_tras_la_espera_y_no_otra_vez_al_lograrlo()
+    {
+        var limite = Local(Hoy, new TimeOnly(18, 0));
+        var proceso = new ProcesoQueFallaUnaVez();
+
+        FijarReloj(Hoy, new TimeOnly(18, 0));
+        (await EjecutarProcesoAsync(proceso, limite)).ShouldBeTrue();             // falla
+        FijarReloj(Hoy, new TimeOnly(18, 14));
+        (await EjecutarProcesoAsync(proceso, limite)).ShouldBeFalse();            // todavía en espera
+        FijarReloj(Hoy, new TimeOnly(18, 0).Add(EjecutorProcesos.EsperaReintento));
+        (await EjecutarProcesoAsync(proceso, limite)).ShouldBeTrue();             // reintento: sale bien
+        FijarReloj(Hoy, new TimeOnly(19, 0));
+        (await EjecutarProcesoAsync(proceso, limite)).ShouldBeFalse();            // ya corrió bien hoy
+
+        proceso.Ejecuciones.ShouldBe(2);
+        (await ConDbAsync(db => db.EjecucionesProceso.AsNoTracking().SingleAsync())).UltimoResultado.ShouldBe(EjecucionProceso.Correcto);
+    }
+
+    [Fact]
+    public async Task Un_proceso_diario_que_quedo_a_medias_porque_se_cayo_la_instancia_se_retoma_tras_la_espera()
+    {
+        var limite = Local(Hoy, new TimeOnly(18, 0));
+        var proceso = new ProcesoLento();
+        // La instancia anterior marcó el inicio y se cayó: sin fin ni resultado, y sin candado.
+        await ConDbAsync(async db =>
+        {
+            db.EjecucionesProceso.Add(new EjecucionProceso { Nombre = proceso.Nombre, UltimoInicio = Local(Hoy, new TimeOnly(18, 1)) });
+            await db.SaveChangesAsync();
+        });
+
+        FijarReloj(Hoy, new TimeOnly(18, 10));
+        (await EjecutarProcesoAsync(proceso, limite)).ShouldBeFalse();
+        FijarReloj(Hoy, new TimeOnly(18, 1).Add(EjecutorProcesos.EsperaReintento));
+        (await EjecutarProcesoAsync(proceso, limite)).ShouldBeTrue();
+
+        proceso.Ejecuciones.ShouldBe(1);
+    }
+
+    private sealed class ProcesoQueFallaUnaVez : IProcesoDiario
+    {
+        public int Ejecuciones { get; private set; }
+        public string Nombre => "PruebaFallaUnaVez";
+        public TimeOnly Hora => new(18, 0);
+        public DayOfWeek? Dia => null;
+
+        public Task<string> EjecutarAsync(CancellationToken ct) =>
+            ++Ejecuciones == 1 ? throw new InvalidOperationException("Falla pasajera") : Task.FromResult("Listo");
     }
 
     private sealed class ProcesoLento : IProcesoDiario

@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Tiie.Aplicacion.Puertos;
 using Tiie.Dominio.Errores;
+using Tiie.Web.Infraestructura;
 
 namespace Tiie.Web.Errores;
 
@@ -39,7 +40,8 @@ public sealed class ManejadorExcepciones(IProblemDetailsService problemas, ILogg
 
         if (problema is null)
         {
-            logger.LogError(exception, "Error no controlado en {Metodo} {Ruta}", httpContext.Request.Method, httpContext.Request.Path);
+            logger.LogError(exception, "Error no controlado en {Metodo} {Ruta}", httpContext.Request.Method,
+                Observabilidad.RutaRegistrable(httpContext.Request.Path));
             problema = Problema(CodigoError.ErrorInterno);
         }
 
@@ -74,6 +76,10 @@ public sealed class ManejadorExcepciones(IProblemDetailsService problemas, ILogg
 
     private static Dictionary<string, string[]> ErroresPorCampo(ValidationException validacion) =>
         validacion.Errors
-            .GroupBy(e => JsonNamingPolicy.CamelCase.ConvertName(e.PropertyName))
+            .GroupBy(e => NombreCampo(e.PropertyName))
             .ToDictionary(g => g.Key, g => g.Select(e => e.ErrorMessage).Distinct().ToArray());
+
+    /// <summary>Cada tramo de la ruta en camelCase, como el JSON: <c>Preguntas[0].Respuesta</c> → <c>preguntas[0].respuesta</c>.</summary>
+    private static string NombreCampo(string propiedad) =>
+        string.Join('.', propiedad.Split('.').Select(JsonNamingPolicy.CamelCase.ConvertName));
 }

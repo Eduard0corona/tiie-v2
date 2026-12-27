@@ -64,10 +64,15 @@ public static class MatrizPermisos
         ["GET /api/admin/ofertas/{ofertaId:int}/plantilla"] = P,
         ["PUT /api/admin/ofertas/{ofertaId:int}/plantilla"] = S,
         ["PATCH /api/admin/cupos/{cupoId:int}"] = S,
+        ["POST /api/admin/cupos/{cupoId:int}/restablecimiento"] = S,
         ["GET /api/admin/bloqueos"] = P,
         ["POST /api/admin/bloqueos"] = S,
         ["POST /api/admin/bloqueos/{bloqueoId:int}/cancelacion-citas"] = S,
         ["DELETE /api/admin/bloqueos/{bloqueoId:int}"] = S,
+
+        // Sitio
+        ["GET /api/admin/portada"] = A,
+        ["PUT /api/admin/portada"] = A,
 
         // Usuarios
         ["GET /api/admin/usuarios"] = A,

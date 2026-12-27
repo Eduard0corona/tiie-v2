@@ -86,6 +86,33 @@ describe('Ventanilla', () => {
     expect(clave).toMatch(/^[0-9a-f-]{36}$/);
   });
 
+  it('con Conflicto avisa que la hora ya tiene una cita de otra CURP y reintenta con una clave nueva', async () => {
+    const claves: (string | null)[] = [];
+    servidor.use(
+      ...manejadoresBase(),
+      admin.crearCita((_, k) => {
+        claves.push(k);
+        return claves.length === 1 ? problema(409, 'Conflicto') : { citaId: 5101, folio: '261103-1000100' };
+      }),
+    );
+    const { usuario } = renderizarRuta('/admin/citas/nueva');
+
+    await screen.findByRole('option', { name: 'Primera vez' });
+    await usuario.selectOptions(screen.getByLabelText('Trámite'), 'Primera vez');
+    await usuario.click(await screen.findByRole('radio', { name: /10:00/ }));
+    await usuario.type(screen.getByLabelText('CURP'), CURP_PRUEBA);
+    await usuario.type(screen.getByLabelText('Nombre o nombres'), 'Ana');
+    await usuario.type(screen.getByLabelText('Primer apellido'), 'Gómez');
+    await usuario.click(screen.getByLabelText('Leí el aviso de privacidad simplificado a la persona'));
+    await usuario.click(screen.getByRole('button', { name: 'Registrar cita' }));
+
+    expect(await screen.findByText(/Esta solicitud ya registró una cita con otra CURP/)).toBeInTheDocument();
+    await usuario.click(screen.getByRole('button', { name: 'Registrar cita' }));
+    expect(await screen.findByRole('heading', { name: 'Cita registrada' })).toBeInTheDocument();
+    expect(claves).toHaveLength(2);
+    expect(claves[1]).not.toBe(claves[0]);
+  });
+
   it('con YaTieneCita ofrece buscar las citas de esa CURP', async () => {
     servidor.use(
       ...manejadoresBase(),

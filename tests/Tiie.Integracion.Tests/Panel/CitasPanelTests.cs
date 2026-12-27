@@ -134,6 +134,50 @@ public sealed class CitasPanelTests(FabricaTiie fabrica) : PruebaIntegracion(fab
     }
 
     [Fact]
+    public async Task RF10_reintentos_simultaneos_de_ventanilla_con_la_misma_clave_devuelven_la_misma_cita()
+    {
+        FijarReloj(Hoy, new TimeOnly(9, 0));
+        var oferta = await OfertaAsync();
+        var cupo = await CupoAsync(oferta.OfertaId, Jueves, new TimeOnly(10, 0), capacidad: 5);
+        using var capturista = await ClienteComoAsync(Roles.Capturista, oferta.ModuloId);
+        var clave = Guid.NewGuid();
+        var cuerpo = Ventanilla(cupo, GeneradorCurp.Valida(13), "luis@example.com");
+        Fabrica.Logs.Limpiar();
+
+        // Una red lenta reenvía la misma solicitud mientras la primera sigue en curso: las que pierden la carrera
+        // devuelven la cita ganadora y su auditoría no vuelve a insertar lo que se descartó.
+        var respuestas = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => VentanillaAsync(capturista, cuerpo, clave)));
+
+        respuestas.Select(r => r.StatusCode).ShouldAllBe(s => s == HttpStatusCode.Created);
+        var citas = await Task.WhenAll(respuestas.Select(r => r.LeerAsync<CitaRegistrada>()));
+        citas.Select(c => c.CitaId).Distinct().ShouldHaveSingleItem();
+        (await ConDbAsync(db => db.Citas.CountAsync())).ShouldBe(1);
+        (await ConDbAsync(db => db.Notificaciones.CountAsync())).ShouldBe(1);
+        (await LeerCupoAsync(cupo)).Ocupados.ShouldBe((short)1);
+        Fabrica.Logs.Mensajes.ShouldNotContain(m => m.Contains("Error no controlado", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task RF10_ventanilla_sin_correo_no_envia_la_cita_al_correo_de_una_reserva_anterior_con_la_misma_curp()
+    {
+        FijarReloj(Hoy, new TimeOnly(9, 0));
+        var oferta = await OfertaAsync();
+        var cupo = await CupoAsync(oferta.OfertaId, Jueves, new TimeOnly(10, 0), capacidad: 3);
+        var curp = GeneradorCurp.Valida(14);
+        // Alguien reservó en línea con esta CURP y otro correo, y canceló.
+        using (var publico = Fabrica.CrearCliente())
+            await ReservarAsync(publico, Solicitud(cupo, curp, correo: "otra.persona@example.com"));
+        await ConDbAsync(db => db.Citas.ExecuteUpdateAsync(s => s.SetProperty(c => c.Estado, EstadoCita.Cancelada)));
+        using var capturista = await ClienteComoAsync(Roles.Capturista, oferta.ModuloId);
+
+        var registrada = await (await VentanillaAsync(capturista, Ventanilla(cupo, curp))).LeerAsync<CitaRegistrada>();
+
+        var notificaciones = await ConDbAsync(db => db.Notificaciones.AsNoTracking().Where(n => n.CitaId == registrada.CitaId).ToListAsync());
+        notificaciones.ShouldBeEmpty();                                      // sin correo capturado no hay confirmación
+        (await ConDbAsync(db => db.Solicitantes.AsNoTracking().SingleAsync())).Correo.ShouldBeNull();
+    }
+
+    [Fact]
     public async Task RF10_ventanilla_en_un_cupo_de_otro_modulo_responde_404()
     {
         FijarReloj(Hoy, new TimeOnly(9, 0));
@@ -205,6 +249,24 @@ public sealed class CitasPanelTests(FabricaTiie fabrica) : PruebaIntegracion(fab
     }
 
     [Fact]
+    public async Task RF09_la_busqueda_por_folio_anterior_se_combina_con_los_demas_filtros()
+    {
+        var (oferta, citaId, _) = await CitaWebAsync(1);
+        await ConDbAsync(db => db.Citas.Where(c => c.CitaId == citaId)
+            .ExecuteUpdateAsync(s => s.SetProperty(c => c.FolioAnterior, "A2016-0042")));
+        using var capturista = await ClienteComoAsync(Roles.Capturista, oferta.ModuloId);
+
+        async Task<ListaPaginada<CitaListado>> BuscarAsync(string consulta) =>
+            (await capturista.Http.GetFromJsonAsync<ListaPaginada<CitaListado>>($"/api/admin/citas?{consulta}", ClienteTiie.Json))!;
+
+        (await BuscarAsync("busqueda=a2016-0042")).Elementos.Single().CitaId.ShouldBe(citaId);
+        (await BuscarAsync($"busqueda=A2016-0042&estado=Agendada&desde={Jueves:yyyy-MM-dd}")).Total.ShouldBe(1);
+        (await BuscarAsync("busqueda=A2016-0042&estado=Cancelada")).Total.ShouldBe(0);
+        (await BuscarAsync($"busqueda=A2016-0042&desde={Jueves.AddDays(1):yyyy-MM-dd}")).Total.ShouldBe(0);
+        (await BuscarAsync("busqueda=NO-EXISTE")).Total.ShouldBe(0);
+    }
+
+    [Fact]
     public async Task El_detalle_incluye_notificaciones_movimientos_y_la_cita_reprogramada()
     {
         var (oferta, citaId, _) = await CitaWebAsync();
@@ -214,7 +276,10 @@ public sealed class CitasPanelTests(FabricaTiie fabrica) : PruebaIntegracion(fab
             .LeerAsync<CitaRegistrada>();
 
         var detalle = await capturista.Http.GetFromJsonAsync<DetalleCitaPersonal>($"/api/admin/citas/{citaId}", ClienteTiie.Json);
+        var detalleNueva = await capturista.Http.GetFromJsonAsync<DetalleCitaPersonal>($"/api/admin/citas/{nueva.CitaId}", ClienteTiie.Json);
 
+        detalleNueva!.Relacionadas.Single().CitaId.ShouldBe(citaId);              // la nueva apunta a su origen
+        detalleNueva.CreadaPor.ShouldNotBeNull();
         detalle!.Estado.ShouldBe(EstadoCita.Reprogramada);
         detalle.Correo.ShouldBe("ana@example.com");
         detalle.Relacionadas.Single().CitaId.ShouldBe(nueva.CitaId);

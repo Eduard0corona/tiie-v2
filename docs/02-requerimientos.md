@@ -49,7 +49,7 @@
 - Si la CURP ya tiene una cita Agendada, la respuesta es `YaTieneCita` y la pantalla ofrece recuperar el enlace por correo.
 - La fecha de nacimiento y el sexo no se piden: se derivan de la CURP (RN-15).
 - No se puede enviar sin aceptar el aviso de privacidad ni sin un captcha válido.
-- Repetir la misma solicitud con la misma cabecera `Idempotency-Key` devuelve la misma cita, no un error.
+- Repetir la misma solicitud con la misma cabecera `Idempotency-Key` devuelve la misma cita, no un error. Si la clave ya registró la cita de otra CURP, la respuesta es `Conflicto` sin datos ni acceso a esa cita, y la pantalla pide otro captcha y envía con una clave nueva.
 
 ### RF-04 · Confirmación y comprobante
 
@@ -93,7 +93,7 @@
 
 - Aplica las mismas reglas que la reserva pública, sin captcha, y puede usar cupos de hoy con hora posterior a la actual (RN-18).
 - La cita queda con origen Ventanilla y con el usuario que la registró.
-- El correo es opcional: si se captura, se envía la confirmación; si no, el personal imprime el comprobante.
+- El correo es opcional: si se captura, se envía la confirmación; si no, el personal imprime el comprobante. El contacto de la cita es solo el que se captura en esa reserva: no se usa el correo de una reserva anterior con la misma CURP, porque cualquiera que la conozca pudo haberlo escrito.
 
 ### RF-11 · Cancelar o reprogramar por el personal
 

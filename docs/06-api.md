@@ -12,7 +12,7 @@ La API es JSON sobre HTTPS, del mismo origen que la SPA. Tiene tres grupos con d
 | Instantes | ISO 8601 en UTC: `"2026-11-03T17:04:11Z"` |
 | Paginación | `?pagina=1&tamano=50` (máximo 200). Respuesta `{ "elementos": [], "total": 0, "pagina": 1, "tamano": 50 }` |
 | Protección CSRF | Todo `POST`, `PUT`, `PATCH` y `DELETE` envía `X-Tiie-Csrf: 1`; sin ella, 400 ([07](07-autenticacion-y-autorizacion.md#protección-csrf)) |
-| Idempotencia | `POST /api/publico/citas` y `POST /api/admin/citas` exigen `Idempotency-Key` (GUID). Repetirla devuelve la misma cita |
+| Idempotencia | `POST /api/publico/citas` y `POST /api/admin/citas` exigen `Idempotency-Key` (GUID). Repetirla con la misma CURP devuelve la misma cita; con otra CURP, 409 `Conflicto` sin datos de la cita ni cookie `tiie_cita` |
 | Concurrencia | Los recursos editables incluyen `version` (texto Base64 de `RowVersion`). `PUT` y `PATCH` la exigen; si cambió, 409 `Conflicto` |
 | Versionado | Sin versión en la ruta: la SPA y la API se publican juntas. Un cambio incompatible se hace en un solo despliegue |
 | Tipos en TypeScript | Se generan con `npm run api:tipos`; no se escriben a mano |
@@ -41,6 +41,8 @@ Los errores de validación agregan `errors` por campo:
 }
 ```
 
+Las llaves de `errors` siguen el JSON, en camelCase en cada tramo: un campo de una lista se nombra `preguntas[0].respuesta`.
+
 El documento OpenAPI declara este formato como el esquema `ProblemaApi` (con `codigo` como la enumeración `CodigoError`) y lo asigna como respuesta `default` de cada operación; la SPA toma de ahí sus tipos de error.
 
 | HTTP | `codigo` | Cuándo |
@@ -54,7 +56,7 @@ El documento OpenAPI declara este formato como el esquema `ProblemaApi` (con `co
 | 404 | `NoEncontrado` | El recurso no existe o no es visible para quien pregunta |
 | 409 | `SinCupo` | El cupo se llenó |
 | 409 | `YaTieneCita` | La CURP ya tiene una cita Agendada (RN-01) |
-| 409 | `Conflicto` | `version` desactualizada, o se intenta borrar algo con historia |
+| 409 | `Conflicto` | `version` desactualizada, se intenta borrar algo con historia, o la `Idempotency-Key` ya registró la cita de otra CURP |
 | 422 | `Validacion` | Campos inválidos; ver `errors` |
 | 422 | `CaptchaInvalido` | El captcha no pasó |
 | 422 | `FueraDeVentana` | La fecha está fuera de la ventana (RN-03, RN-18) |
@@ -77,6 +79,21 @@ Valores que la SPA necesita al arrancar.
 
 ```json
 { "claveSitioCaptcha": "1x00000000000000000000AA", "versionAvisoPrivacidad": "2026-01", "zonaHoraria": "America/Mazatlan" }
+```
+
+### `GET /api/publico/portada`
+
+Encabezado, aviso y preguntas frecuentes de la portada; los edita el administrador ([16](16-experiencia-de-usuario.md#contenido-editable)). Mientras no se guarde nada, responde el contenido predeterminado. `aviso` es `null` si no hay aviso o si hoy, en la hora de Sinaloa, está fuera de sus fechas; la SPA lo muestra en la portada, el asistente, Mi cita y recuperar con esta misma consulta. Los textos son planos; los enlaces se escriben `[texto](destino)`.
+
+```json
+{
+  "etiqueta": "Trámite presencial en los módulos de Sinaloa",
+  "titulo": "Agenda tu cita para la",
+  "tituloDestacado": "Tarjeta Inteligente de Identidad Estudiantil",
+  "descripcion": "Elige la sede, el día y la hora desde tu celular…",
+  "aviso": { "texto": "El 2 de noviembre no habrá servicio. Revisa [las sedes](/#sedes).", "tono": "Importante" },
+  "preguntas": [{ "pregunta": "¿Necesito crear una cuenta?", "respuesta": "No. Solo necesitas la CURP…" }]
+}
 ```
 
 ### `GET /api/publico/tipos-tramite`
@@ -272,7 +289,7 @@ Las listas se filtran a los módulos del usuario; un recurso de otro módulo res
 | POST | `/api/admin/citas/{citaId}/reprogramacion` | Personal + módulo | `{ cupoId, motivo }` | 200 `{ citaId, folio }` |
 | POST | `/api/admin/citas/{citaId}/reenvio` | Personal + módulo | — | 202; encola la confirmación otra vez |
 | GET | `/api/admin/citas/{citaId}/comprobante.pdf` | Personal + módulo | — | PDF |
-| GET | `/api/admin/ofertas/{ofertaId}/cupos` | Personal + módulo | `desde`, `hasta` (admite hoy) | `[{ cupoId, fecha, hora, capacidad, ocupados, cerrado }]` |
+| GET | `/api/admin/ofertas/{ofertaId}/cupos` | Personal + módulo | `desde`, `hasta` (admite hoy) | `[{ cupoId, fecha, hora, capacidad, ocupados, cerrado, motivoCierre, capacidadManual, aperturaManual, version }]`; `motivoCierre` es `Personal`, `Bloqueo`, `FueraDePlantilla` o `null` si está abierto; `aperturaManual` dice si el personal lo abrió aunque lo cerraban un bloqueo o la plantilla |
 
 ### Catálogos
 
@@ -299,11 +316,12 @@ Las listas se filtran a los módulos del usuario; un recurso de otro módulo res
 | --- | --- | --- | --- |
 | GET | `/api/admin/ofertas/{ofertaId}/plantilla` | Personal + módulo | Semana completa |
 | PUT | `/api/admin/ofertas/{ofertaId}/plantilla` | Supervisor + módulo | Reemplaza la semana y regenera cupos |
-| PATCH | `/api/admin/cupos/{cupoId}` | Supervisor + módulo | `{ capacidad?, cerrado?, version }`; `capacidad` no puede quedar por debajo de `ocupados` |
+| PATCH | `/api/admin/cupos/{cupoId}` | Supervisor + módulo | `{ capacidad?, cerrado?, version }`; `capacidad` no puede quedar por debajo de `ocupados`. Solo de hoy en adelante: 422 en `fecha` para un día pasado. El ajuste queda fijo: el generador no revierte la capacidad y quitar un bloqueo no reabre un cupo cerrado aquí |
+| POST | `/api/admin/cupos/{cupoId}/restablecimiento` | Supervisor + módulo | `{ version }`; quita el cierre a mano y la capacidad fija, y devuelve el cupo como en el `GET`. La capacidad vuelve a los turnos de la plantilla, sin bajar de `ocupados`; el cupo sigue cerrado si lo cubre un bloqueo o su hora salió de la plantilla. Solo de hoy en adelante: 422 en `fecha` para un día pasado. 409 `Conflicto` si la versión no es la vigente |
 | GET | `/api/admin/bloqueos` | Personal | `desde`, `hasta`, `moduloId` |
 | POST | `/api/admin/bloqueos` | Administrador (general) o Supervisor + módulo | `{ desde, hasta, moduloId?, ofertaId?, motivo }` |
-| POST | `/api/admin/bloqueos/{bloqueoId}/cancelacion-citas` | Igual que el bloqueo | `{ motivo }`; cancela las citas afectadas y avisa con `CierrePorBloqueo` |
-| DELETE | `/api/admin/bloqueos/{bloqueoId}` | Igual que el bloqueo | 204; reabre cupos |
+| POST | `/api/admin/bloqueos/{bloqueoId}/cancelacion-citas` | Igual que el bloqueo | `{ motivo }`; cancela las citas afectadas que aún no llegan a su hora y avisa con `CierrePorBloqueo` |
+| DELETE | `/api/admin/bloqueos/{bloqueoId}` | Igual que el bloqueo | 204; reabre los cupos que cerró el bloqueo |
 
 Plantilla (`GET` y `PUT`):
 
@@ -327,6 +345,15 @@ Respuesta de `POST /api/admin/bloqueos`:
   "citasAfectadas": [{ "citaId": 5012, "folio": "261103-1000042", "fecha": "2026-11-16", "hora": "10:30" }]
 }
 ```
+
+### Sitio
+
+Solo Administrador.
+
+| Método | Ruta | Cuerpo | Notas |
+| --- | --- | --- | --- |
+| GET | `/api/admin/portada` | — | `{ etiqueta, titulo, tituloDestacado, descripcion, avisoTexto, avisoTono, avisoDesde, avisoHasta, estadoAviso, preguntas, version, modificadoEn }`. `version` es `null` mientras se muestre el contenido predeterminado; `estadoAviso` es `SinAviso`, `Programado`, `Visible` o `Vencido` según hoy en Sinaloa |
+| PUT | `/api/admin/portada` | `{ etiqueta, titulo, tituloDestacado, descripcion, avisoTexto, avisoTono, avisoDesde, avisoHasta, preguntas: [{ pregunta, respuesta }], version }` | Guarda todo y reemplaza las preguntas en el orden recibido (hasta 20). `version` es la que se leyó: `null` la primera vez. 409 `Conflicto` si alguien guardó antes; 422 si un texto falta o se pasa de largo, si las fechas están al revés o si un enlace no empieza con `/`, `https://`, `mailto:` o `tel:`. Registra `Portada.Guardar` en la bitácora |
 
 ### Usuarios
 

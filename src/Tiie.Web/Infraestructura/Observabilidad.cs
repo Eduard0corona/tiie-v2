@@ -12,6 +12,15 @@ public static class Observabilidad
     private static readonly PathString RutaEnlaceCita = "/mi-cita";
 
     /// <summary>
+    /// Ruta que se puede registrar en logs y telemetría: en el enlace de los correos, el token da acceso a la cita
+    /// y se reemplaza por <c>{token}</c> (docs/11#registros).
+    /// </summary>
+    public static string RutaRegistrable(PathString ruta) =>
+        ruta.StartsWithSegments(RutaEnlaceCita, out var resto) && resto.HasValue && resto != "/"
+            ? RutaEnlaceCita + "/{token}"
+            : ruta.ToString();
+
+    /// <summary>
     /// OpenTelemetry hacia Azure Monitor cuando existe <c>APPLICATIONINSIGHTS_CONNECTION_STRING</c>.
     /// En desarrollo y en pruebas los logs se quedan en la consola.
     /// </summary>
@@ -24,12 +33,12 @@ public static class Observabilidad
                 .UseAzureMonitor()
                 .WithMetrics(m => m.AddMeter(Medidor));
 
-            // El token del enlace da acceso a la cita: no llega a la telemetría de solicitudes (docs/11#registros).
-            // La instrumentación ya oculta los valores de la cadena de consulta.
+            // El token del enlace no llega a la telemetría de solicitudes. La instrumentación ya oculta los valores
+            // de la cadena de consulta.
             builder.Services.Configure<AspNetCoreTraceInstrumentationOptions>(o => o.EnrichWithHttpRequest = (actividad, solicitud) =>
             {
                 if (solicitud.Path.StartsWithSegments(RutaEnlaceCita))
-                    actividad.SetTag("url.path", RutaEnlaceCita + "/{token}");
+                    actividad.SetTag("url.path", RutaRegistrable(solicitud.Path));
             });
         }
         return builder;

@@ -51,10 +51,11 @@ Objetivo: reducir el riesgo del sistema de 2016 mientras se construye la versió
 | E10 Notificaciones | H-2.10 Bandeja de salida con reintentos y plantillas · H-2.11 Recordatorios | RF-04, RF-07, RN-14 |
 | E11 Privacidad | H-2.12 Aviso de privacidad versionado | RF-08 |
 | E12 Calidad | H-2.13 Pruebas de concurrencia y de reloj · H-2.14 E2E y accesibilidad · H-2.15 Prueba de carga | [12](12-pruebas.md) |
+| E22 Experiencia del ciudadano | H-2.16 Portada orientada a la tarea · H-2.17 Agendar desde una sede · H-2.18 Requisitos antes del horario · H-2.19 Calendario legible y «Lo más pronto» · H-2.20 Horas por turno · H-2.21 Navegación del asistente · H-2.22 Datos con retroalimentación · H-2.23 Comprobante que no se olvida · H-2.24 Mi cita sin sesión · H-2.25 Embudo anónimo · H-2.26 Pruebas con usuarios · H-2.27 Identidad institucional · H-2.28 Sede más cercana · H-2.29 Modo oscuro | [16](16-experiencia-de-usuario.md#backlog-de-producto), RF-01 a RF-06 |
 
 **Puerta:** en QA, la prueba de carga de apertura de temporada termina con cero sobreventa y dentro de los tiempos de RNF-06; E2E y axe en verde.
 
-**Estado (2026-10-23):** H-2.1 a H-2.13 implementadas en backend y SPA, con pruebas de dominio, integración (concurrencia, reloj, idempotencia, privacidad) y de componentes. H-2.14: las 9 pruebas E2E con axe de `tests/e2e` pasan en local con Edge, en celular y escritorio (21 de 21 el 2026-10-23); en QA, los flujos 4 y 9 se omiten mientras no haya buzón de prueba. H-2.15: los escenarios de k6 de `tests/carga` están escritos y solo revisados de sintaxis. La puerta se cumple al correr ambos en QA.
+**Estado (2026-10-23):** H-2.1 a H-2.13 implementadas en backend y SPA, con pruebas de dominio, integración (concurrencia, reloj, idempotencia, privacidad) y de componentes. H-2.14: las 9 pruebas E2E con axe de `tests/e2e` pasan en local con Edge, en celular y escritorio (21 de 21 el 2026-10-23); en QA, los flujos 4 y 9 se omiten mientras no haya buzón de prueba. H-2.15: los escenarios de k6 de `tests/carga` están escritos y solo revisados de sintaxis. La puerta se cumple al correr ambos en QA. E22: H-2.16 a H-2.24 implementadas en la SPA con pruebas de componentes; H-2.25 a H-2.29 pendientes, y H-2.26 y H-2.27 son condición para abrir la agenda al público.
 
 ## Fase 3 · Panel del personal
 
@@ -66,10 +67,11 @@ Objetivo: reducir el riesgo del sistema de 2016 mientras se construye la versió
 | E16 Información | H-3.11 Reportes con exportación · H-3.12 Tablero | RF-17, RF-18 |
 | E17 Administración | H-3.13 Usuarios, invitaciones y restablecimiento de MFA · H-3.14 Bitácora de auditoría y estado de procesos | RF-16, RF-19 |
 | E18 Procesos | H-3.15 Cierre diario · H-3.16 Retención (desactivada hasta definir el plazo) | RF-20 |
+| E23 Experiencia del panel | H-3.17 Marco con menú agrupado y búsqueda global · H-3.18 Agenda para el mostrador · H-3.19 Tablero legible · H-3.20 Estilo común de pantallas · H-3.21 Agenda en tarjetas en celular · H-3.22 Atajos en la agenda · H-3.23 Prueba con personal de módulo | [17](17-experiencia-del-panel.md#backlog), RF-09, RF-18 |
 
 **Puerta:** supervisores y capturistas aprueban en QA una semana simulada de operación; revisión contra OWASP ASVS nivel 2 sin pendientes altos.
 
-**Estado (2026-10-23):** H-3.1 a H-3.16 implementadas, con la matriz de autorización probada en cada endpoint de `/api/admin` y pruebas de componentes del panel. H-3.16 (retención) existe desactivada hasta definir el plazo. Falta la semana simulada con operación y la revisión ASVS.
+**Estado (2026-10-23):** H-3.1 a H-3.16 implementadas, con la matriz de autorización probada en cada endpoint de `/api/admin` y pruebas de componentes del panel. H-3.16 (retención) existe desactivada hasta definir el plazo. Falta la semana simulada con operación y la revisión ASVS. E23: H-3.17 a H-3.20 implementadas con pruebas de componentes; H-3.21 a H-3.23 pendientes.
 
 ## Fase 4 · Migración y salida
 

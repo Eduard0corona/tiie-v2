@@ -74,6 +74,8 @@ public sealed class TiposTramiteManejador(ITiieDb db, IValidator<DatosTipoTramit
         var tipo = await db.TiposTramite.Include(t => t.Requisitos).SingleOrDefaultAsync(t => t.TipoTramiteId == tipoTramiteId, ct)
             ?? throw new NoEncontradoException();
         db.Entry(tipo).Property(t => t.RowVersion).OriginalValue = version;
+        // Aunque solo cambien los requisitos, la fila cambia de versión para detectar ediciones simultáneas.
+        db.Entry(tipo).State = EntityState.Modified;
         // Se reemplaza la lista completa de requisitos.
         db.Requisitos.RemoveRange(tipo.Requisitos);
         tipo.Requisitos.Clear();

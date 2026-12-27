@@ -1,5 +1,8 @@
+using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Tiie.Aplicacion.Seguridad;
 using Tiie.Dominio.Agenda;
@@ -41,6 +44,16 @@ public sealed class DatosTests(FabricaTiie fabrica) : PruebaIntegracion(fabrica)
         TokenVenceEn = DateTimeOffset.UtcNow.AddDays(10),
         CreadaEn = DateTimeOffset.UtcNow,
     };
+
+    [Fact]
+    public async Task La_base_de_pruebas_usa_read_committed_snapshot_como_Azure_SQL()
+    {
+        var activo = await ConDbAsync(async db => (await db.Database
+            .SqlQuery<bool>($"SELECT is_read_committed_snapshot_on AS Value FROM sys.databases WHERE database_id = DB_ID()")
+            .ToListAsync()).Single());
+
+        activo.ShouldBeTrue();
+    }
 
     [Fact]
     public async Task La_migracion_siembra_los_roles_y_los_niveles_escolares()
@@ -212,6 +225,58 @@ public sealed class DatosTests(FabricaTiie fabrica) : PruebaIntegracion(fabrica)
         await ModuloAsync();
 
         (await ConDbAsync(db => db.Auditorias.CountAsync())).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task RN07_la_migracion_del_origen_del_cierre_clasifica_los_cupos_cerrados_antes_de_ella()
+    {
+        // Plantilla solo de jueves a las 9:00: si el día de la semana se calculara mal, el miércoles o el viernes
+        // contarían como dentro de la plantilla y el jueves como fuera.
+        var oferta = await OfertaAsync(plantilla: [(DayOfWeek.Thursday, new TimeOnly(9, 0), 2)]);
+        var admin = await UsuarioAsync(Roles.Administrador);
+        var jueves = new DateOnly(2026, 11, 5);
+        await ConDbAsync(async db =>
+        {
+            db.Bloqueos.Add(new Bloqueo { Desde = jueves.AddDays(7), Hasta = jueves.AddDays(7), ModuloId = oferta.ModuloId, Motivo = "Obra", CreadoPor = admin.Id });
+            await db.SaveChangesAsync();
+        });
+        var migraciones = await ConDbAsync(db => Task.FromResult(db.Database.GetMigrations().ToList()));
+        var anterior = migraciones[migraciones.FindIndex(m => m.EndsWith("_CupoOrigenDelCierreYCapacidadManual", StringComparison.Ordinal)) - 1];
+        await ConDbAsync(db => db.GetService<IMigrator>().MigrateAsync(anterior));
+        try
+        {
+            // Sin las columnas nuevas, los cupos se insertan como lo haría el código anterior.
+            var valores = string.Join(", ", new[]
+            {
+                (jueves, "09:00", 1),               // cerrado a mano
+                (jueves, "10:00", 1),               // hora fuera de la plantilla
+                (jueves.AddDays(-1), "09:00", 1),   // miércoles: día fuera de la plantilla
+                (jueves.AddDays(1), "09:00", 1),    // viernes: día fuera de la plantilla
+                (jueves.AddDays(7), "09:00", 1),    // cerrado por el bloqueo
+                (jueves.AddDays(14), "09:00", 0),   // abierto
+            }.Select(v => string.Create(CultureInfo.InvariantCulture, $"({oferta.OfertaId}, '{v.Item1:yyyy-MM-dd}', '{v.Item2}', 2, {v.Item3})")));
+            var insercion = "INSERT INTO dbo.Cupo (OfertaId, Fecha, Hora, Capacidad, Cerrado) VALUES " + valores;
+            await ConDbAsync(db => db.Database.ExecuteSqlRawAsync(insercion));
+        }
+        finally
+        {
+            await ConDbAsync(db => db.Database.MigrateAsync());
+        }
+
+        var cupos = await ConDbAsync(db => db.Cupos.AsNoTracking().Where(c => c.OfertaId == oferta.OfertaId)
+            .OrderBy(c => c.Fecha).ThenBy(c => c.Hora)
+            .Select(c => new { c.Fecha, c.Hora, c.CierreManual, c.FueraDePlantilla, c.CapacidadManual })
+            .ToListAsync());
+        cupos.Select(c => (c.Fecha, c.Hora.Hour, c.CierreManual, c.FueraDePlantilla)).ShouldBe(
+        [
+            (jueves.AddDays(-1), 9, false, true),
+            (jueves, 9, true, false),
+            (jueves, 10, false, true),
+            (jueves.AddDays(1), 9, false, true),
+            (jueves.AddDays(7), 9, false, false),
+            (jueves.AddDays(14), 9, false, false),
+        ]);
+        cupos.ShouldAllBe(c => !c.CapacidadManual);
     }
 
     [Fact]

@@ -88,7 +88,31 @@ export function cupoAdmin(parcial: Partial<Esquemas['CupoAdmin']> = {}): Esquema
     capacidad: 4,
     ocupados: 1,
     cerrado: false,
+    motivoCierre: null,
+    capacidadManual: false,
+    aperturaManual: false,
     version: 'AAAAAAAAC1A=',
+    ...parcial,
+  };
+}
+
+export function portadaAdmin(parcial: Partial<Esquemas['PortadaAdmin']> = {}): Esquemas['PortadaAdmin'] {
+  return {
+    etiqueta: 'Trámite presencial en los módulos de Sinaloa',
+    titulo: 'Agenda tu cita para la',
+    tituloDestacado: 'Tarjeta Inteligente de Identidad Estudiantil',
+    descripcion: 'Elige la sede, el día y la hora desde tu celular.',
+    avisoTexto: null,
+    avisoTono: 'Informativo',
+    avisoDesde: null,
+    avisoHasta: null,
+    estadoAviso: 'SinAviso',
+    preguntas: [
+      { pregunta: '¿Necesito crear una cuenta?', respuesta: 'No.' },
+      { pregunta: '¿Cuántas citas puedo tener?', respuesta: 'Una a la vez.' },
+    ],
+    version: null,
+    modificadoEn: null,
     ...parcial,
   };
 }
@@ -108,6 +132,17 @@ export const admin = {
   actualizarModulo: (respuesta: (cuerpo: Esquemas['DatosModulo']) => Respuesta<Esquemas['ModuloDetalle']>) =>
     http.put<{ moduloId: string }, Esquemas['DatosModulo'], Esquemas['ModuloDetalle'] | ProblemaApi>(
       '/api/admin/modulos/:moduloId',
+      async ({ request }) => json(respuesta(await request.json())),
+    ),
+
+  portada: (respuesta: () => Respuesta<Esquemas['PortadaAdmin']>) =>
+    http.get<never, never, Esquemas['PortadaAdmin'] | ProblemaApi>('/api/admin/portada', () =>
+      json(respuesta()),
+    ),
+
+  guardarPortada: (respuesta: (cuerpo: Esquemas['DatosPortada']) => Respuesta<Esquemas['PortadaAdmin']>) =>
+    http.put<never, Esquemas['DatosPortada'], Esquemas['PortadaAdmin'] | ProblemaApi>(
+      '/api/admin/portada',
       async ({ request }) => json(respuesta(await request.json())),
     ),
 
@@ -150,6 +185,25 @@ export const admin = {
           }),
         );
       },
+    ),
+
+  ajustarCupo: (
+    respuesta: (
+      cupoId: number,
+      cuerpo: Esquemas['AjusteCupo'],
+    ) => Respuesta<Esquemas['CupoAdmin']> | Promise<Respuesta<Esquemas['CupoAdmin']>>,
+  ) =>
+    http.patch<{ cupoId: string }, Esquemas['AjusteCupo'], Esquemas['CupoAdmin'] | ProblemaApi>(
+      '/api/admin/cupos/:cupoId',
+      async ({ params, request }) => json(await respuesta(Number(params.cupoId), await request.json())),
+    ),
+
+  restablecerCupo: (
+    respuesta: (cupoId: number, cuerpo: Esquemas['RestablecerCupo']) => Respuesta<Esquemas['CupoAdmin']>,
+  ) =>
+    http.post<{ cupoId: string }, Esquemas['RestablecerCupo'], Esquemas['CupoAdmin'] | ProblemaApi>(
+      '/api/admin/cupos/:cupoId/restablecimiento',
+      async ({ params, request }) => json(respuesta(Number(params.cupoId), await request.json())),
     ),
 
   agenda: (

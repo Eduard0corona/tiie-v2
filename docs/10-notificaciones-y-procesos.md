@@ -67,7 +67,7 @@ Si la instancia se cae a mitad del lote, la reserva de 5 minutos vence y otra in
 | Proceso | Cuándo (hora de Sinaloa) | Qué hace | Regla |
 | --- | --- | --- | --- |
 | `EnvioNotificaciones` | Cada 15 s | Envía la bandeja de salida | — |
-| `GeneracionCupos` | 00:15 diario y bajo demanda | Crea y ajusta cupos de toda la ventana | RN-02, RN-04, RN-07 |
+| `GeneracionCupos` | 00:15 diario y bajo demanda | Crea y ajusta cupos de toda la ventana; una oferta que falla no detiene a las demás | RN-02, RN-04, RN-07 |
 | `CierreDiario` | 00:30 diario | Citas Agendada con fecha pasada → No asistió | RN-12 |
 | `Recordatorios` | 09:00 diario | Encola recordatorios de las citas de mañana | RN-14 |
 | `Retencion` | 02:00 los domingos | Anonimiza solicitantes vencidos y borra notificaciones enviadas de más de 180 días | [11](11-seguridad-y-privacidad.md#retención-y-anonimización) |
@@ -113,7 +113,7 @@ finally
 }
 ```
 
-Los procesos también son idempotentes: si por error corrieran dos veces, el resultado sería el mismo.
+Los procesos también son idempotentes: si por error corrieran dos veces, el resultado sería el mismo. Por eso un proceso que falló, o que quedó a medias porque se cayó la instancia, se reintenta el mismo día: pasados 15 minutos (`EjecutorProcesos.EsperaReintento`) desde su último fin, o desde su inicio si no terminó. Una vez que termina bien, ya no corre otra vez ese día.
 
 ## Bloqueos con citas existentes
 
